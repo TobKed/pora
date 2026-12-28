@@ -160,6 +160,19 @@ data class AppState(
         }
     }
 
+    /** True when a counter that still runs reached zero a short time ago. */
+    fun endsNow(now: Long, late: Long) = listOf(Mode.Focus, Mode.Timer).any { m ->
+        run(m)!!.let { it.status == Status.Running && it.elapsed(now) - total(m) in 0..late }
+    }
+
+    /** The name of the large button after the end of a counter. */
+    val nextAction
+        get() = when {
+            mode == Mode.Timer || sessionOver -> "Done"
+            nextPhase == Phase.Focus -> "Start focus"
+            else -> "Start break"
+        }
+
     /** Move each counter that reached zero to Done, and show it. */
     fun tick(now: Long): AppState {
         var s = this

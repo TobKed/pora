@@ -168,4 +168,22 @@ class ModelTest {
         assertEquals("01:23", "${f.hours}:${f.minutes}")
         assertEquals("Since 12:10", f.label)
     }
+
+    @Test fun anAlertIsOnlyForACounterThatEndedAShortTimeAgo() {
+        val s = AppState(mode = Mode.Timer, preset = 10).main(t0)
+        val end = t0 + 10 * MINUTE
+        assertFalse(s.endsNow(end - 1, MINUTE))
+        assertTrue(s.endsNow(end, MINUTE))
+        assertFalse(s.endsNow(end + 2 * MINUTE, MINUTE))
+        assertFalse(s.tick(end).endsNow(end, MINUTE))
+        assertFalse(s.main(t0 + MINUTE).endsNow(end, MINUTE))
+    }
+
+    @Test fun theNextActionAgreesWithTheNextPart() {
+        val focusDone = AppState(mode = Mode.Focus).main(t0).skip(t0)
+        assertEquals("Start break", focusDone.nextAction)
+        assertEquals("Start focus", focusDone.main(t0).skip(t0).nextAction)
+        assertEquals("Done", AppState(mode = Mode.Focus, step = 7, focus = Run(Status.Done)).nextAction)
+        assertEquals("Done", AppState(mode = Mode.Timer).main(t0).tick(t0 + 10 * MINUTE).nextAction)
+    }
 }

@@ -76,6 +76,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 private val Heros = FontFamily(Font(R.font.heros_regular, FontWeight.Normal), Font(R.font.heros_bold, FontWeight.Bold))
@@ -111,8 +114,8 @@ private const val FRESH_MS = 5_000L
 private fun fade(target: Color) = animateColorAsState(target, tween(600), label = "color").value
 
 @Composable
-fun ClockApp(initial: AppState, save: (AppState) -> Unit, chime: () -> Unit) {
-    var state by remember { mutableStateOf(initial) }
+fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, chime: () -> Unit) {
+    var state by remember { mutableStateOf(load()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var controls by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
@@ -132,21 +135,30 @@ fun ClockApp(initial: AppState, save: (AppState) -> Unit, chime: () -> Unit) {
     }
 
     // One tick each second, and one at the exact moment when a counter reaches zero.
-    LaunchedEffect(state) {
-        while (true) {
-            now = System.currentTimeMillis()
-            val end = state.nextEnd(now)
-            val next = state.tick(now)
-            if (next != state) {
-                val ended = listOf(Mode.Focus, Mode.Timer).any { m ->
-                    state.run(m)!!.let { it.status == Status.Running && it.elapsed(now) - state.total(m) in 0..FRESH_MS }
-                }
+    // Only while the app is on the screen. At other times, the alarm of the phone does this work.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val saved = load()
+            if (saved != state) {
+                now = System.currentTimeMillis()
                 controls = true
-                update(next)
-                if (ended) chime()
-                break
+                state = saved
+                return@repeatOnLifecycle
             }
-            delay(minOf(1000 - now % 1000, (end ?: Long.MAX_VALUE) - now).coerceAtLeast(1))
+            while (true) {
+                now = System.currentTimeMillis()
+                val end = state.nextEnd(now)
+                val next = state.tick(now)
+                if (next != state) {
+                    val ended = state.endsNow(now, FRESH_MS)
+                    controls = true
+                    update(next)
+                    if (ended) chime()
+                    break
+                }
+                delay(minOf(1000 - now % 1000, (end ?: Long.MAX_VALUE) - now).coerceAtLeast(1))
+            }
         }
     }
 
@@ -367,8 +379,8 @@ private fun Controls(
 
         val (icon, name) = when {
             run.status == Status.Running -> Glyph.Pause to "Pause"
-            done && (mode == Mode.Timer || state.sessionOver) -> Glyph.Check to "Done"
-            done -> Glyph.Play to if (state.nextPhase == Phase.Focus) "Start focus" else "Start break"
+            done && (mode == Mode.Timer || state.sessionOver) -> Glyph.Check to state.nextAction
+            done -> Glyph.Play to state.nextAction
             run.status == Status.Paused -> Glyph.Play to "Continue"
             else -> Glyph.Play to "Start"
         }

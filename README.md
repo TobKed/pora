@@ -17,6 +17,7 @@
 - **Only hours and minutes.** No seconds that take your attention.
 - **Color has a meaning.** Orange is focus. Blue is a break. When a part ends, the full screen changes color.
 - **Always on.** The screen stays on while the app is open.
+- **It wakes the phone.** When a timer or a Pomodoro part ends, the phone makes a sound, vibrates and shows the end, also with the screen off.
 
 ## On your desk
 
@@ -42,6 +43,14 @@ A session has four focus rounds, with a break after each one. The last break is 
 - Choose **Focus**, **Break** or **Long break** at the top to set its length. The app starts with 25, 5 and 15 minutes.
 - **Skip** ends the current part.
 - **Start over** ends the session and goes back to the setup.
+
+### The alerts
+
+At the first start of a timer, Android asks if Pora can send notifications. Allow this. Without it, the phone stays silent when the app is not on the screen.
+
+- With the screen off or locked, the screen turns on and shows the end. You can start the next part there, without a PIN.
+- In a different app, a notification has a button for the next part.
+- The sound is the notification sound of the phone. Silent mode applies.
 
 ## Build it
 
@@ -74,15 +83,12 @@ The app uses Kotlin and Jetpack Compose, without Material.
 | `Face.kt` | The digits and the label for a given moment. No Android code. |
 | `Digits.kt` | The fixed layout and the drawing of the digits. |
 | `ClockApp.kt` | The screen, the controls and the colors. |
+| `Alerts.kt` | The alarm of the phone and the notification, for when the app is not on the screen. |
 | `Store.kt` | Saves the state on the phone. |
 
 To change the name, edit `app.name` in `gradle.properties`. `app.id` is the permanent ID on the phone. A new ID installs as a new app.
 
 </details>
-
-## Known limits
-
-The app makes a sound only while it is open. An alert with the screen off, or from a different app, is not there yet.
 
 ## Credits
 
