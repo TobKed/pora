@@ -6,7 +6,7 @@
 ./scripts/create-release-key.sh
 ```
 
-The script makes a key in `~/pora-release-key` and stores it as two secrets of the GitHub repository. Keep a copy of that folder in a safe place. Android accepts an update only if the same key signed it.
+The script makes a key in `.pora-release-key`, which git ignores, and stores it as two secrets of the GitHub repository. Keep a copy of that folder in a safe place outside of the repository, because `git clean -fdx` deletes it. Android accepts an update only if the same key signed it.
 
 ## Each release
 
@@ -28,9 +28,8 @@ The repository has what F-Droid needs: a free license, only free libraries, no t
 Before you send it to F-Droid:
 
 1. Make the repository public. F-Droid builds the app from the public source code.
-2. Publish a release, and set the `commit` in the recipe to the full commit ID of its tag.
-3. Set `AllowedAPKSigningKeys` to the SHA-256 that `create-release-key.sh` showed.
-4. Copy the recipe to `metadata/io.github.tobked.pora.yml` in your fork of [fdroiddata](https://gitlab.com/fdroid/fdroiddata), and open a merge request.
+2. For each version, set the `commit` in the recipe to the full commit ID of its tag.
+3. Copy the recipe to `metadata/io.github.tobked.pora.yml` in your fork of [fdroiddata](https://gitlab.com/fdroid/fdroiddata), and open a merge request.
 
 The build is reproducible: a build on a Mac and a build on GitHub gave the same file. F-Droid can therefore publish the APK with your signature, and people can change between GitHub and F-Droid without a new install.
 

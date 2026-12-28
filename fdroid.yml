@@ -15,13 +15,12 @@ Binaries: https://github.com/TobKed/pora/releases/download/v%v/pora-%v.apk
 Builds:
   - versionName: 0.1.0
     versionCode: 1
-    commit: v0.1.0
+    commit: 929bd7b915aff5818ab05cd466673b8a82f54a16
     subdir: app
     gradle:
       - yes
 
-# The SHA-256 of the release certificate, in lower case and without colons.
-# AllowedAPKSigningKeys: <from scripts/create-release-key.sh>
+AllowedAPKSigningKeys: 9d02231abdd66f8fe36579632aa085de4f20dc0438ac6da774073d8b57d925a0
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[\d.]+$

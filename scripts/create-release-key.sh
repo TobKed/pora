@@ -5,13 +5,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 
-dir="$HOME/pora-release-key"
+dir=".pora-release-key"
 key="$dir/release.p12"
 if [ -e "$key" ]; then echo "A key exists already: $key"; exit 1; fi
 
 keytool="${JAVA_HOME:-$HOME/Library/Android/jdk-21/Contents/Home}/bin/keytool"
 [ -x "$keytool" ] || { echo "Set JAVA_HOME to a JDK first."; exit 1; }
 gh auth status >/dev/null || { echo "Sign in with 'gh auth login' first."; exit 1; }
+
+# A new key would make all updates of the installed app impossible.
+if gh secret list | grep -q KEYSTORE; then echo "GitHub has a key already. Nothing changed."; exit 1; fi
 
 mkdir -p "$dir"
 openssl rand -hex 24 | tr -d '\n' > "$dir/password.txt"
@@ -22,6 +25,6 @@ base64 < "$key" | tr -d '\n' | gh secret set KEYSTORE_BASE64
 gh secret set KEYSTORE_PASSWORD < "$dir/password.txt"
 
 echo
-echo "Done. Copy the folder $dir to a safe place, for example your password manager."
+echo "Done. Copy the folder $PWD/$dir to a safe place, for example your password manager."
 echo "If you lose it, you cannot publish updates for the installed app."
 "$keytool" -list -v -keystore "$key" -storepass:file "$dir/password.txt" -alias pora | grep 'SHA256:'
