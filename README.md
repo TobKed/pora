@@ -6,6 +6,8 @@
 
 "Pora" is Polish for "it is time".
 
+<!-- DEMO VIDEO: in the GitHub web editor, replace this comment with docs/demo.mp4 (drag the file here). Keep the link alone on its line, with an empty line above and below. -->
+
 <p align="center">
   <img src="docs/modes.png" width="100%" alt="Five screens: the clock, a focus round, the start of a break, the timer and the stopwatch">
 </p>
