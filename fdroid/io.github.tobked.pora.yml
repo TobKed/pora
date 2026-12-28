@@ -1,0 +1,12 @@
+# The details that people see in the F-Droid app. The texts and pictures come from fastlane/.
+Categories:
+  - Time
+License: GPL-3.0-only
+AuthorName: Tobiasz Kędzierski
+SourceCode: https://github.com/TobKed/pora
+IssueTracker: https://github.com/TobKed/pora/issues
+Changelog: https://github.com/TobKed/pora/releases
+Name: Pora
+# Only APKs with the certificate of the releases on GitHub.
+AllowedAPKSigningKeys: 9d02231abdd66f8fe36579632aa085de4f20dc0438ac6da774073d8b57d925a0
+# build.sh adds the versions here.

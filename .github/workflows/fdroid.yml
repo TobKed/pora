@@ -1,0 +1,60 @@
+name: F-Droid source
+
+# Makes Pora's own F-Droid source again after each release, from the APKs of all releases.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: fdroid
+
+jobs:
+  index:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Each package has a fixed checksum, because the next step has the key.
+      - name: Install fdroidserver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r fdroid/requirements.txt
+      - name: Make and sign the source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The signing key is missing. See RELEASING.md"; exit 1; }
+          export FDROID_KEYSTORE="$RUNNER_TEMP/fdroid.p12"
+          trap 'rm -f "$FDROID_KEYSTORE"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$FDROID_KEYSTORE")
+          PATH="$RUNNER_TEMP/venv/bin:$PATH" ./fdroid/build.sh "$RUNNER_TEMP/source"
+          mkdir -p site/fdroid
+          mv "$RUNNER_TEMP/source/repo" site/fdroid/repo
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  # This job has no key.
+  publish:
+    needs: index
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}fdroid/repo/
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

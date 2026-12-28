@@ -10,6 +10,7 @@ local.properties
 *.p12
 .DS_Store
 
-# The signing key. Never commit it.
+# The signing keys. Never commit them.
 .pora-release-key/
+.pora-fdroid-key/
 pora-release-key/

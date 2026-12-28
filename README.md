@@ -55,9 +55,28 @@ At the first start of a timer, Android asks if Pora can send notifications. Allo
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/TobKed/pora/releases/latest) and open it on your phone. [RELEASING.md](RELEASING.md) tells how to make a release.
+### With F-Droid, with updates
+
+Pora has its own source for the [F-Droid](https://f-droid.org) app. It is not in the official F-Droid catalogue.
+
+1. On your phone, open [this link](https://tobked.dev/pora/fdroid/repo?fingerprint=97ECE77AD1FD4F242D944AE42F87C27D59EC3209BB7CE687AD30FBAA4680D055). If it opens a web page, copy the address.
+2. In F-Droid, open **Settings**, then **Repositories**, and tap **+**. Paste the address there if F-Droid did not open by itself.
+3. Compare the fingerprint, then add the source.
+4. Search for **Pora** and install it.
+
+```
+https://tobked.dev/pora/fdroid/repo?fingerprint=97ECE77AD1FD4F242D944AE42F87C27D59EC3209BB7CE687AD30FBAA4680D055
+```
+
+F-Droid then shows each new version of Pora.
+
+### Without F-Droid
+
+Download the APK from the [latest release](https://github.com/TobKed/pora/releases/latest) and open it on your phone. It is the same file, so you can change to F-Droid later without a new install.
 
 ## Build it
+
+[RELEASING.md](RELEASING.md) tells how to make a release.
 
 You need JDK 17 or newer and the Android SDK (platform 37.1, build tools 36). The app runs on Android 8.0 and newer.
 

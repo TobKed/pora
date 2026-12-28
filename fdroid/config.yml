@@ -1,0 +1,11 @@
+# The settings of Pora's own F-Droid source. The key comes from the environment.
+repo_url: https://tobked.dev/pora/fdroid/repo
+repo_name: Pora
+repo_description: The official source of Pora, a minimal clock for Android. The files are the same as in the releases on GitHub.
+repo_icon: icon.png
+archive_older: 0
+repo_keyalias: pora-fdroid
+keystore: {env: FDROID_KEYSTORE}
+keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
+keypass: {env: FDROID_KEYSTORE_PASSWORD}
+keydname: CN=Pora F-Droid source
