@@ -16,10 +16,16 @@ The script makes a key in `.pora-release-key`, which git ignores, and stores it 
 4. Push a tag with the same version:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
-GitHub then tests, builds and signs the app. It publishes a release with the APK, its checksum and the release notes.
+GitHub then tests and builds the app in one job, without the key. A second job signs the APK, checks that the certificate is the same as in release 0.1.0, and publishes it with its checksum and the release notes. The second job runs no code from the repository or from a library, so a bad library cannot read the key.
+
+After the release, add the version and its commit ID to `fdroid.yml`.
+
+## Updates of libraries and actions
+
+Dependabot opens a pull request each month. Each GitHub action has a fixed commit ID, so nobody can change it later under the same version.
 
 ## F-Droid
 

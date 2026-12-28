@@ -4,22 +4,22 @@ on:
   push:
     tags: ['v*']
 
-permissions:
-  contents: write
+# Each job asks for what it needs.
+permissions: {}
 
 jobs:
-  release:
+  # This job runs Gradle, its plugins and the tests. It has no key and cannot write to the repository.
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: temurin
-          java-version: 21
+          persist-credentials: false
       - name: Check the version and the release notes
         run: |
           name=$(grep '^app.versionName=' gradle.properties | cut -d= -f2)
@@ -27,21 +27,61 @@ jobs:
           notes=fastlane/metadata/android/en-US/changelogs/$code.txt
           [ "v$name" = "$TAG" ] || { echo "::error::The tag is $TAG, but app.versionName is $name"; exit 1; }
           [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
-          echo "NAME=$name" >> "$GITHUB_ENV"
-          echo "NOTES=$notes" >> "$GITHUB_ENV"
+          mkdir release
+          cp "$notes" release/notes.txt
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
       # No Gradle cache here: a release starts clean.
       - name: Test and build
+        run: |
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk release/unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  # This job has the key, but it runs no code from the repository or from a library.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      # The certificate of release 0.1.0. Android accepts an update only from the same one.
+      CERTIFICATE: 9d02231abdd66f8fe36579632aa085de4f20dc0438ac6da774073d8b57d925a0
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Sign and check the APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          PORA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The signing key is missing. See RELEASING.md"; exit 1; }
-          export PORA_KEYSTORE="$RUNNER_TEMP/release.p12"
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$PORA_KEYSTORE"
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-          rm "$PORA_KEYSTORE"
-          cp app/build/outputs/apk/release/app-release.apk "pora-$NAME.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/36.* | tail -1)/apksigner" verify --print-certs "pora-$NAME.apk"
-          sha256sum "pora-$NAME.apk" > "pora-$NAME.apk.sha256"
+          apk="pora-${GITHUB_REF_NAME#v}.apk"
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key")
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)/apksigner"
+          # Only the v2 signature, as in release 0.1.0. It changes no file in the APK, and F-Droid needs that.
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias pora --ks-pass env:KEYSTORE_PASSWORD \
+            --alignment-preserved true --v1-signing-enabled false --v3-signing-enabled false --v4-signing-enabled false \
+            --out "$apk" unsigned.apk
+          "$signer" verify --verbose --print-certs "$apk" | tee certificate.txt
+          grep -qE "certificate SHA-256 digest: $CERTIFICATE$" certificate.txt \
+            || { echo "::error::A different key signed the APK. The installed app would refuse this update."; exit 1; }
+          sha256sum "$apk" > "$apk.sha256"
       - name: Publish the release
-        run: gh release create "$TAG" "pora-$NAME.apk" "pora-$NAME.apk.sha256" --verify-tag --title "Pora $NAME" --notes-file "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" "pora-${TAG#v}.apk" "pora-${TAG#v}.apk.sha256" --verify-tag --title "Pora ${TAG#v}" --notes-file notes.txt

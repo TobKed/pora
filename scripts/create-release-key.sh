@@ -14,7 +14,9 @@ keytool="${JAVA_HOME:-$HOME/Library/Android/jdk-21/Contents/Home}/bin/keytool"
 gh auth status >/dev/null || { echo "Sign in with 'gh auth login' first."; exit 1; }
 
 # A new key would make all updates of the installed app impossible.
-if gh secret list | grep -q KEYSTORE; then echo "GitHub has a key already. Nothing changed."; exit 1; fi
+# The list has its own line, so an error of GitHub stops the script.
+secrets=$(gh secret list)
+if grep -q KEYSTORE <<<"$secrets"; then echo "GitHub has a key already. Nothing changed."; exit 1; fi
 
 mkdir -p "$dir"
 openssl rand -hex 24 | tr -d '\n' > "$dir/password.txt"
