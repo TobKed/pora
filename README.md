@@ -1,7 +1,7 @@
 # Pora
 
 A minimal clock for Android. It is also a Pomodoro, a timer and a stopwatch.
-"Pora" is Polish for "it is time". The name is a working name.
+"Pora" is Polish for "it is time".
 
 - Tap the screen to show or hide the controls. Swipe left or right to change the mode.
 - In Pomodoro and Timer, swipe up or down on the digits to change the time, also while it runs. The hours and the minutes change separately.
