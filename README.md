@@ -4,6 +4,7 @@ A minimal clock for Android. It is also a Pomodoro, a timer and a stopwatch.
 "Pora" is Polish for "it is time". The name is a working name.
 
 - Tap the screen to show or hide the controls. Swipe to change the mode.
+- In Focus, choose focus, break or long break at the top. Then set its length with minus and plus. Hold to go faster.
 - The screen stays on while the app is in front.
 - The digits never move or change size when the controls show or hide.
 

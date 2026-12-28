@@ -213,7 +213,23 @@ private fun Screen(
 
         // Above the digits. Not in the layout when it is invisible, so a hidden button cannot take a touch.
         if (alpha > 0f) Box(Modifier.fillMaxSize().alpha(alpha)) {
-            Row(
+            // Before the start, the label is the Pomodoro setup: choose a part, then change it with minus and plus.
+            if (state.mode == Mode.Focus && status == Status.Idle) Row(
+                Modifier.offset(y = (f.labelTop - 10).dp).fillMaxWidth(),
+                Arrangement.Center,
+            ) {
+                for (phase in Phase.entries) {
+                    val on = phase == state.phase
+                    val minutes = state.minutes(phase)
+                    Press(
+                        controls, { act { s, _ -> s.pick(phase) } },
+                        Modifier.height(48.dp).semantics { selected = on; contentDescription = "${phase.title}, $minutes minutes" },
+                        Role.Tab,
+                    ) {
+                        Label("${phase.title} $minutes", if (on) p.ink else p.muted, 16, on, Modifier.padding(horizontal = 10.dp))
+                    }
+                }
+            } else Row(
                 Modifier.offset(y = f.labelTop.dp).fillMaxWidth().height(28.dp),
                 Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
                 Alignment.CenterVertically,
@@ -270,8 +286,8 @@ private fun Controls(
     val big = if (wide) 52.dp else 72.dp
 
     @Composable
-    fun small(icon: Glyph, name: String, change: (AppState) -> AppState) =
-        Press(enabled, { act { s, _ -> change(s) } }, Modifier.size(side).semantics { contentDescription = name }) {
+    fun small(icon: Glyph, name: String, repeats: Boolean = false, change: (AppState) -> AppState) =
+        Press(enabled, { act { s, _ -> change(s) } }, Modifier.size(side).semantics { contentDescription = name }, repeats = repeats) {
             Icon(icon, 24.dp, muted)
         }
 
@@ -279,7 +295,7 @@ private fun Controls(
         when {
             done && mode == Mode.Focus -> small(Glyph.Cross, "Not now") { it.notNow() }
             run.started -> small(Glyph.Reset, "Reset") { it.reset() }
-            mode == Mode.Timer && !done -> small(Glyph.Minus, "Less time") { it.less() }
+            run.status == Status.Idle && mode != Mode.Stopwatch -> small(Glyph.Minus, "Less time", repeats = true) { it.less() }
             !wide -> Spacer(Modifier.width(side))
         }
 
@@ -296,8 +312,8 @@ private fun Controls(
         ) { Icon(icon, 28.dp, ground) }
 
         when {
-            mode == Mode.Focus && !done -> small(Glyph.Skip, "Skip to the next part") { it.skip() }
-            mode == Mode.Timer && !done -> small(Glyph.Plus, "More time") { it.more() }
+            mode == Mode.Focus && run.started -> small(Glyph.Skip, "Skip to the next part") { it.skip() }
+            mode != Mode.Stopwatch && !done -> small(Glyph.Plus, "More time", repeats = true) { it.more() }
             !wide -> Spacer(Modifier.width(side))
         }
     }
@@ -325,16 +341,32 @@ private fun Label(text: String, color: Color, size: Int, bold: Boolean = false, 
     style = TextStyle(color, size.sp, if (bold) FontWeight.Bold else FontWeight.Normal, fontFamily = Heros),
 )
 
-/** A touch area. It becomes a little transparent while a finger holds it. */
+/** A touch area. It becomes a little transparent while a finger holds it. With [repeats], a long hold acts again and again. */
 @Composable
 private fun Press(
-    enabled: Boolean, onClick: () -> Unit, modifier: Modifier, role: Role = Role.Button, content: @Composable () -> Unit,
+    enabled: Boolean, onClick: () -> Unit, modifier: Modifier, role: Role = Role.Button,
+    repeats: Boolean = false, content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val alpha by animateFloatAsState(if (pressed) 0.5f else 1f, tween(120), label = "press")
+    val action by rememberUpdatedState(onClick)
+    var held by remember { mutableStateOf(false) }
+    if (repeats) LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        held = false
+        delay(450)
+        held = true
+        while (true) {
+            action()
+            delay(140)
+        }
+    }
     Box(
-        Modifier.alpha(alpha).then(modifier).clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick),
+        Modifier.alpha(alpha).then(modifier).clickable(source, indication = null, enabled = enabled, role = role) {
+            // The end of a long hold is not one more step.
+            if (held) held = false else action()
+        },
         Alignment.Center,
     ) { content() }
 }

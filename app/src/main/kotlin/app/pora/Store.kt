@@ -11,7 +11,10 @@ class Store(context: Context) {
     fun load() = AppState(
         mode = prefs.enum("mode", Mode.Clock),
         phase = prefs.enum("phase", Phase.Focus),
-        round = prefs.getInt("round", 1),
+        rounds = prefs.getInt("rounds", 0),
+        focusMinutes = prefs.getInt("focusMinutes", 25),
+        shortMinutes = prefs.getInt("shortMinutes", 5),
+        longMinutes = prefs.getInt("longMinutes", 15),
         preset = prefs.getInt("preset", 10),
         extra = prefs.getInt("extra", 0),
         focus = prefs.run("focus"),
@@ -22,7 +25,10 @@ class Store(context: Context) {
     fun save(s: AppState) = prefs.edit {
         putString("mode", s.mode.name)
         putString("phase", s.phase.name)
-        putInt("round", s.round)
+        putInt("rounds", s.rounds)
+        putInt("focusMinutes", s.focusMinutes)
+        putInt("shortMinutes", s.shortMinutes)
+        putInt("longMinutes", s.longMinutes)
         putInt("preset", s.preset)
         putInt("extra", s.extra)
         run("focus", s.focus)

@@ -48,7 +48,7 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
         }
         Mode.Focus, Mode.Timer -> {
             val left = left(mode, now)
-            total = if (done && mode == Mode.Focus) coming.minutes else ((left + MINUTE - 1) / MINUTE).toInt()
+            total = if (done && mode == Mode.Focus) minutes(coming) else ((left + MINUTE - 1) / MINUTE).toInt()
             if (!done) progress = 1f - left.toFloat() / total(mode)
             val name = if (mode == Mode.Timer) mode.title else phase.title
             label = when (status) {

@@ -43,7 +43,7 @@ class ModelTest {
         }
         val pair = listOf(Phase.Focus, Phase.Short)
         assertEquals(pair + pair + pair + listOf(Phase.Focus, Phase.Long), phases)
-        assertEquals(Phase.Focus to 1, s.phase to s.round)
+        assertEquals(Phase.Focus to 0, s.phase to s.rounds)
         assertEquals(0, s.roundsDone)
     }
 
@@ -53,6 +53,30 @@ class ModelTest {
         assertEquals(1, s.skip().roundsDone)
         assertEquals(1, s.skip().notNow().roundsDone)
         assertEquals(1, s.skip().notNow().skip().notNow().roundsDone)
+    }
+
+    @Test fun eachPartOfThePomodoroHasItsOwnLength() {
+        var s = AppState(mode = Mode.Focus).more().pick(Phase.Short).more().pick(Phase.Long).less().pick(Phase.Focus)
+        assertEquals(listOf(30, 6, 10), Phase.entries.map { s.minutes(it) })
+        assertEquals(10, s.preset)
+        s = s.main(t0)
+        assertEquals("Focus until 12:40", s.at(t0).label)
+        s = s.tick(t0 + 30 * MINUTE)
+        assertEquals("06", s.at(t0).minutes)
+        assertEquals("Break until 12:16", s.main(t0).at(t0).label)
+    }
+
+    @Test fun aRunningPomodoroKeepsItsLengthAndPart() {
+        val s = AppState(mode = Mode.Focus).main(t0)
+        assertEquals(s, s.more())
+        assertEquals(s, s.less())
+        assertEquals(s, s.pick(Phase.Long))
+    }
+
+    @Test fun aLookAtTheBreaksDoesNotCountRounds() {
+        val s = AppState(mode = Mode.Focus).pick(Phase.Long).pick(Phase.Short)
+        assertEquals(0, s.roundsDone)
+        assertEquals(0, s.skip().notNow().roundsDone)
     }
 
     @Test fun pauseKeepsTheTime() {
