@@ -9,3 +9,7 @@ local.properties
 *.jks
 *.p12
 .DS_Store
+
+# The signing key. Never commit it.
+.pora-release-key/
+pora-release-key/
