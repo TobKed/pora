@@ -1,0 +1,14 @@
+Pora turns your phone into a quiet desk clock. The digits fill the screen, and all other things go away when you do not need them.
+
+"Pora" is Polish for "it is time".
+
+* Clock, Pomodoro, timer and stopwatch in one app
+* Only digits: one tap hides all the controls
+* The digits never move or change size
+* Only hours and minutes, no seconds
+* A Pomodoro session of four rounds on one line, with lengths that you set
+* Swipe up or down on the digits to change the time
+* An exact alert at the end, also with the screen off
+* Portrait and landscape, dark and light
+
+Pora has no ads and no trackers. It does not use the internet.

@@ -13,16 +13,30 @@ android {
         applicationId = providers.gradleProperty("app.id").get()
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = providers.gradleProperty("app.versionCode").get().toInt()
+        versionName = providers.gradleProperty("app.versionName").get()
         resValue("string", "app_name", providers.gradleProperty("app.name").get())
+    }
+    // Only the release build on GitHub has the key. Without it, the release APK has no signature.
+    val keystore = providers.environmentVariable("PORA_KEYSTORE").orNull
+    if (keystore != null) signingConfigs.create("release") {
+        storeFile = file(keystore)
+        storePassword = providers.environmentVariable("PORA_KEYSTORE_PASSWORD").get()
+        keyAlias = "pora"
+        keyPassword = storePassword
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+    }
+    // F-Droid does not accept this block, because only Google can read it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures {
         compose = true

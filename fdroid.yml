@@ -1,0 +1,26 @@
+# Draft of the F-Droid recipe. See RELEASING.md.
+Categories:
+  - Time
+License: GPL-3.0-only
+SourceCode: https://github.com/TobKed/pora
+IssueTracker: https://github.com/TobKed/pora/issues
+Changelog: https://github.com/TobKed/pora/releases
+
+AutoName: Pora
+
+RepoType: git
+Repo: https://github.com/TobKed/pora.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[\d.]+$
+UpdateCheckData: gradle.properties|app\.versionCode=(\d+)|.|app\.versionName=(.+)
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

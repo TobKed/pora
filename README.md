@@ -52,6 +52,10 @@ At the first start of a timer, Android asks if Pora can send notifications. Allo
 - In a different app, a notification has a button for the next part.
 - The sound is the notification sound of the phone. Silent mode applies.
 
+## Install
+
+Download the APK from the [latest release](https://github.com/TobKed/pora/releases/latest) and open it on your phone. [RELEASING.md](RELEASING.md) tells how to make a release.
+
 ## Build it
 
 You need JDK 17 or newer and the Android SDK (platform 37.1, build tools 36). The app runs on Android 8.0 and newer.
@@ -90,6 +94,8 @@ To change the name, edit `app.name` in `gradle.properties`. `app.id` is the perm
 
 </details>
 
-## Credits
+## License
 
-The font is [TeX Gyre Heros](third_party/TeX-Gyre-Heros.md), under the GUST Font License.
+Copyright 2026 Tobiasz Kędzierski. Pora is free software under the [GNU General Public License, version 3](LICENSE).
+
+The font is [TeX Gyre Heros](third_party/TeX-Gyre-Heros.md), under the [GUST Font License](third_party/GUST-FONT-LICENSE.txt).

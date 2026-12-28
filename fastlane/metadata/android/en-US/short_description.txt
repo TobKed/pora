@@ -1,0 +1,1 @@
+A minimal desk clock with a Pomodoro, a timer and a stopwatch

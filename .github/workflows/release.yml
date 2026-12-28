@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check the version and the release notes
+        run: |
+          name=$(grep '^app.versionName=' gradle.properties | cut -d= -f2)
+          code=$(grep '^app.versionCode=' gradle.properties | cut -d= -f2)
+          notes=fastlane/metadata/android/en-US/changelogs/$code.txt
+          [ "v$name" = "$TAG" ] || { echo "::error::The tag is $TAG, but app.versionName is $name"; exit 1; }
+          [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+      # No Gradle cache here: a release starts clean.
+      - name: Test and build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          PORA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The signing key is missing. See RELEASING.md"; exit 1; }
+          export PORA_KEYSTORE="$RUNNER_TEMP/release.p12"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$PORA_KEYSTORE"
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          rm "$PORA_KEYSTORE"
+          cp app/build/outputs/apk/release/app-release.apk "pora-$NAME.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/36.* | tail -1)/apksigner" verify --print-certs "pora-$NAME.apk"
+          sha256sum "pora-$NAME.apk" > "pora-$NAME.apk.sha256"
+      - name: Publish the release
+        run: gh release create "$TAG" "pora-$NAME.apk" "pora-$NAME.apk.sha256" --verify-tag --title "Pora $NAME" --notes-file "$NOTES"
