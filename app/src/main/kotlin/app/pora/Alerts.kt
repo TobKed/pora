@@ -28,7 +28,7 @@ class Alerts(private val context: Context) {
         // This type of alarm is exact, also when the phone sleeps.
         if (end != null) alarms.setAlarmClock(AlarmManager.AlarmClockInfo(end, openApp()), alarm)
         else alarms.cancel(alarm)
-        if (state.focus.status != Status.Done && state.timer.status != Status.Done) notifications.cancel(NOTIFICATION)
+        if (!state.hasEnded) notifications.cancel(NOTIFICATION)
     }
 
     fun show(state: AppState) {
@@ -76,6 +76,9 @@ class AlertReceiver : BroadcastReceiver() {
         val new = if (intent.action == NEXT && old.run()?.status == Status.Done) old.main(now) else old.tick(now)
         if (new != old) store.save(new)
         alerts.sync(new)
-        if (old.endsNow(now, LATE_MS)) alerts.show(new)
+        if (old.endsNow(now, LATE_MS)) {
+            MainActivity.prepareForAlert()
+            alerts.show(new)
+        }
     }
 }

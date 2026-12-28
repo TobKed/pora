@@ -165,6 +165,9 @@ data class AppState(
         run(m)!!.let { it.status == Status.Running && it.elapsed(now) - total(m) in 0..late }
     }
 
+    /** A counter ended, and nobody pressed the large button after that. */
+    val hasEnded get() = focus.status == Status.Done || timer.status == Status.Done
+
     /** The name of the large button after the end of a counter. */
     val nextAction
         get() = when {

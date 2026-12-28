@@ -25,6 +25,11 @@ class MainActivity : ComponentActivity() {
         /** The app is on the screen, so it shows the end of a counter itself. */
         var visible = false
             private set
+
+        private var current: MainActivity? = null
+
+        /** An alert will open the app now. */
+        fun prepareForAlert() = current?.wakeScreen(true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +39,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val store = Store(this)
         val alerts = Alerts(this)
-        store.load().let { alerts.sync(it); showOverLock(it) }
+        current = this
+        store.load().let { alerts.sync(it); showOverLock(it); wakeScreen(it.hasEnded) }
         setContent {
             ClockApp(store::load, { store.save(it); alerts.sync(it); showOverLock(it); askForAlerts(it) }, ::chime)
         }
@@ -50,12 +56,23 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        if (current === this) current = null
+        super.onDestroy()
+    }
+
     /** A counter that runs or that ended shows over the lock screen. All other things need the unlocked phone. */
     private fun showOverLock(state: AppState) {
         if (Build.VERSION.SDK_INT < 27) return
-        val on = listOf(state.focus, state.timer).any { it.status == Status.Running || it.status == Status.Done }
-        setShowWhenLocked(on)
-        setTurnScreenOn(on)
+        setShowWhenLocked(state.nextEnd(0) != null || state.hasEnded)
+    }
+
+    /**
+     * Let this screen turn on the phone when an alert opens it. Set this only at the moment of an alert.
+     * At other times, Android uses it to undo a press on the power button.
+     */
+    private fun wakeScreen(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(on)
     }
 
     /** Ask at the first start of a counter, because the reason is clear then. */
@@ -69,6 +86,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
+        wakeScreen(false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
