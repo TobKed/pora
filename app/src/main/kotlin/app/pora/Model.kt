@@ -148,6 +148,15 @@ data class AppState(
         }
     }
 
+    /** The clock of the phone moved by this much. A counter that runs must not notice it. */
+    fun moveClock(by: Long): AppState {
+        fun Run.moved() = if (status == Status.Running) copy(since = since + by) else this
+        return copy(focus = focus.moved(), timer = timer.moved(), stopwatch = stopwatch.moved())
+    }
+
+    /** The part of the current focus phase or timer that is complete, from 0 to 1. */
+    fun progress(now: Long) = 1f - left(mode, now).toFloat() / total(mode)
+
     /** True when a counter that still runs reached zero a short time ago. */
     fun endsNow(now: Long, late: Long) = listOf(Mode.Focus, Mode.Timer).any { m ->
         run(m)!!.let { it.status == Status.Running && it.elapsed(now) - total(m) in 0..late }

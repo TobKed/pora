@@ -3,7 +3,6 @@ package app.pora
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +15,6 @@ class ModelTest {
         val f = AppState().at(t0)
         assertEquals("12:10", "${f.hours}:${f.minutes}")
         assertEquals("Monday, 28 December", f.label)
-        assertNull(f.progress)
         assertFalse(AppState().at(t0 - 12 * 60 * MINUTE).quietHours)
     }
 
@@ -150,6 +148,41 @@ class ModelTest {
         val s = AppState(mode = Mode.Timer).main(t0).copy(mode = Mode.Clock)
         assertEquals(t0 + 10 * MINUTE, s.nextEnd(t0))
         assertEquals(Mode.Timer, s.tick(t0 + 10 * MINUTE).mode)
+    }
+
+    @Test fun aNewClockTimeDoesNotChangeACounter() {
+        val s = AppState(mode = Mode.Timer).main(t0).copy(mode = Mode.Focus).main(t0).copy(mode = Mode.Stopwatch).main(t0)
+        for (by in listOf(-60 * MINUTE, 30 * MINUTE)) {
+            val moved = s.moveClock(by)
+            val now = t0 + 3 * MINUTE + by
+            assertEquals(7 * MINUTE, moved.left(Mode.Timer, now))
+            assertEquals(22 * MINUTE, moved.left(Mode.Focus, now))
+            assertEquals(3 * MINUTE, moved.stopwatch.elapsed(now))
+            assertEquals(now + 7 * MINUTE, moved.nextEnd(now))
+        }
+        val paused = s.copy(timer = Run(Status.Paused, MINUTE), focus = Run(), stopwatch = Run())
+        assertEquals(paused, paused.moveClock(MINUTE))
+    }
+
+    @Test fun theNextPartStartsAlsoWhenTheTimerEndedBefore() {
+        val both = AppState(mode = Mode.Timer).main(t0).copy(mode = Mode.Focus).main(t0)
+        val timerDone = both.tick(t0 + 10 * MINUTE)
+        assertEquals(Mode.Timer, timerDone.mode)
+        assertEquals(t0 + 25 * MINUTE, timerDone.nextEnd(t0 + 10 * MINUTE))
+        val bothDone = timerDone.tick(t0 + 25 * MINUTE)
+        assertEquals("Start break", bothDone.nextAction)
+        val next = bothDone.main(t0 + 25 * MINUTE)
+        assertEquals(Status.Running, next.focus.status)
+        // The timer is still done, so the state alone does not tell that the alert is over.
+        assertTrue(next.hasEnded)
+        assertEquals(t0 + 30 * MINUTE, next.nextEnd(t0 + 25 * MINUTE))
+    }
+
+    @Test fun progressGoesFromZeroToOne() {
+        val s = AppState(mode = Mode.Timer).main(t0)
+        assertEquals(0f, s.progress(t0), 0f)
+        assertEquals(0.5f, s.progress(t0 + 5 * MINUTE), 0.001f)
+        assertEquals(1f, s.progress(t0 + 20 * MINUTE), 0f)
     }
 
     @Test fun stopwatchShowsHoursAndItsStart() {

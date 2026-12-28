@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     /** Kept here, because Android can stop a sound that has no owner. */
     private var sound: Ringtone? = null
     private val alerts by lazy { Alerts(this) }
+    private val store by lazy { Store(this) }
     private val vibrator by lazy { getSystemService(Vibrator::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private var controls = true
@@ -46,12 +47,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // The phone stands on a desk. The screen stays on while the app is in front.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val store = Store(this)
         current = this
         store.load().let { alerts.sync(it); showOverLock(it); wakeScreen(it.hasEnded) }
         setContent {
-            ClockApp(store::load, { store.save(it); alerts.sync(it); showOverLock(it); askForAlerts(it) }, ::ring, { controls = it; updateBars() })
+            ClockApp(store::load, ::save, ::ring, { controls = it; updateBars() })
         }
+    }
+
+    private fun save(state: AppState) {
+        val old = store.load()
+        store.save(state)
+        // A swipe on the digits saves many times each second, but it changes no counter.
+        if (state.focus == old.focus && state.timer == old.timer) return
+        // A screen reader presses a button without a touch.
+        stopRing()
+        alerts.sync(state)
+        showOverLock(state)
+        askForAlerts(state)
     }
 
     override fun onStart() {
@@ -62,6 +74,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         visible = false
         stopRing()
+        // An alarm that came a moment ago relied on this screen. An end in the past gives a new alarm now.
+        alerts.sync(store.load())
         super.onStop()
     }
 
@@ -72,16 +86,20 @@ class MainActivity : ComponentActivity() {
 
     /** A counter that runs or that ended shows over the lock screen. All other things need the unlocked phone. */
     private fun showOverLock(state: AppState) {
-        if (Build.VERSION.SDK_INT < 27) return
-        setShowWhenLocked(state.nextEnd(0) != null || state.hasEnded)
+        val on = state.nextEnd(0) != null || state.hasEnded
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on) else setFlag(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, on)
     }
+
+    private fun setFlag(flag: Int, on: Boolean) = if (on) window.addFlags(flag) else window.clearFlags(flag)
 
     /**
      * Let this screen turn on the phone when an alert opens it. Set this only at the moment of an alert.
      * At other times, Android uses it to undo a press on the power button.
      */
     private fun wakeScreen(on: Boolean) {
-        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(on)
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(on) else setFlag(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON, on)
     }
 
     /** Ask at the first start of a counter, because the reason is clear then. */
@@ -129,10 +147,17 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 28) isLooping = true
             play()
         }
+        if (Build.VERSION.SDK_INT < 28) playAgain()
         // The new form needs Android 13.
         @Suppress("DEPRECATION")
         vibrator.vibrate(VibrationEffect.createWaveform(RING_PATTERN, 0), ALARM_AUDIO)
         handler.postDelayed(::stopRing, RING_MS)
+    }
+
+    /** Before Android 9, a sound cannot repeat by itself. */
+    private fun playAgain() {
+        sound?.let { if (!it.isPlaying) it.play() }
+        handler.postDelayed(::playAgain, 1000)
     }
 
     private fun stopRing() {

@@ -1,5 +1,6 @@
 package app.pora
 
+import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -131,6 +133,7 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, ring: () -> Unit, o
     /** Every touch on a control starts the 4 seconds again. */
     fun act(change: (AppState, Long) -> AppState) {
         now = System.currentTimeMillis()
+        state = load()
         update(change(state, now))
         controls = true
         touches++
@@ -141,15 +144,15 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, ring: () -> Unit, o
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val saved = load()
-            if (saved != state) {
-                now = System.currentTimeMillis()
-                controls = true
-                state = saved
-                return@repeatOnLifecycle
-            }
             while (true) {
                 now = System.currentTimeMillis()
+                // The button of the notification and a new clock time change the state from outside.
+                val saved = load()
+                if (saved != state) {
+                    controls = true
+                    state = saved
+                    break
+                }
                 val end = state.nextEnd(now)
                 val next = state.tick(now)
                 if (next != state) {
@@ -169,19 +172,27 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, ring: () -> Unit, o
     LaunchedEffect(touches, canHide, controls) {
         // A screen reader needs the controls, so they stay.
         if (canHide && controls && !accessibility.isTouchExplorationEnabled) {
-            delay(CONTROLS_MS)
+            // Some people set a longer time to react in the phone.
+            delay(
+                if (Build.VERSION.SDK_INT < 29) CONTROLS_MS
+                else accessibility.getRecommendedTimeoutMillis(CONTROLS_MS.toInt(), AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong()
+            )
             controls = false
         }
     }
 
     LaunchedEffect(controls || !canHide) { onControls(controls || !canHide) }
 
+    // The time moves each second, but the face changes only each minute. Thus the screen is composed only then.
+    val face by remember { derivedStateOf { state.face(now) } }
+
     val density = LocalDensity.current
     // The layout is fixed, so very large system text has a limit here.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
         Screen(
             state = state,
-            now = now,
+            face = face,
+            progress = { state.progress(now) },
             controls = controls || !canHide,
             onTap = { if (canHide) { if (controls) controls = false else act { s, _ -> s } } },
             act = ::act,
@@ -192,13 +203,14 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, ring: () -> Unit, o
 @Composable
 private fun Screen(
     state: AppState,
-    now: Long,
+    face: Face,
+    /** Read this only while you draw, because it changes each second. */
+    progress: () -> Float,
     controls: Boolean,
     onTap: () -> Unit,
     act: ((AppState, Long) -> AppState) -> Unit,
 ) {
     val p = if (isSystemInDarkTheme()) Dark else Light
-    val face = state.face(now)
     val status = state.run()?.status
     val done = status == Status.Done
     val accent = if (face.isBreak) p.blue else p.orange
@@ -318,12 +330,12 @@ private fun Screen(
             }
 
             if (state.mode == Mode.Focus) {
-                Session(state, if (done) 1f else face.progress ?: 0f, p, Modifier.offset(f.edge.dp, (f.lineTop - 1).dp).size(f.lineWidth.dp, 5.dp))
-            } else face.progress?.let { progress ->
+                Session(state, if (done) { -> 1f } else progress, p, Modifier.offset(f.edge.dp, (f.lineTop - 1).dp).size(f.lineWidth.dp, 5.dp))
+            } else if (state.mode == Mode.Timer && !done) {
                 Canvas(Modifier.offset(f.edge.dp, f.lineTop.dp).size(f.lineWidth.dp, 3.dp)) {
                     val corner = CornerRadius(size.height / 2)
                     drawRoundRect(p.track, cornerRadius = corner)
-                    drawRoundRect(accent, size = Size(size.width * progress, size.height), cornerRadius = corner)
+                    drawRoundRect(accent, size = Size(size.width * progress(), size.height), cornerRadius = corner)
                 }
             }
 
@@ -410,7 +422,7 @@ private fun Controls(
 
 /** The full session on one line. Each part is as long as its minutes. Orange is focus and blue is a break. */
 @Composable
-private fun Session(state: AppState, progress: Float, p: Palette, modifier: Modifier) {
+private fun Session(state: AppState, progress: () -> Float, p: Palette, modifier: Modifier) {
     val status = state.focus.status
     val name = if (status == Status.Idle) "$ROUNDS focus rounds with breaks" else "Round ${state.round} of $ROUNDS"
     Canvas(modifier.semantics { contentDescription = name }) {
@@ -423,7 +435,7 @@ private fun Session(state: AppState, progress: Float, p: Palette, modifier: Modi
             val full = when {
                 status == Status.Idle || i > state.step -> 0f
                 i < state.step -> 1f
-                else -> progress
+                else -> progress()
             }
             val focus = phase == Phase.Focus
             val done = status == Status.Done

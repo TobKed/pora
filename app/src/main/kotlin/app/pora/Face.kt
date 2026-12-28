@@ -13,8 +13,6 @@ data class Face(
     val label: String,
     /** The empty 00 hours of a counter. */
     val quietHours: Boolean,
-    /** The part of the current counter that is complete, from 0 to 1. Null when there is no such counter. */
-    val progress: Float?,
     /** A break runs, or a break is next. */
     val isBreak: Boolean,
 )
@@ -29,7 +27,6 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
     val coming = if (done && mode == Mode.Focus) nextPhase else phase
     val total: Int
     val label: String
-    var progress: Float? = null
 
     when (mode) {
         Mode.Clock -> {
@@ -49,7 +46,6 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
         Mode.Focus, Mode.Timer -> {
             val left = left(mode, now)
             total = if (done && mode == Mode.Focus) (coming?.let(::minutes) ?: 0) else ((left + MINUTE - 1) / MINUTE).toInt()
-            if (!done) progress = 1f - left.toFloat() / total(mode)
             val name = when {
                 mode == Mode.Timer -> mode.title
                 phase == Phase.Focus && status != Status.Idle -> "Focus $round of $ROUNDS"
@@ -75,7 +71,6 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
         minutes = "%02d".format(Locale.ROOT, total % 60),
         label = label,
         quietHours = mode != Mode.Clock && hh == "00",
-        progress = progress,
         isBreak = mode == Mode.Focus && status != Status.Idle && coming != null && coming != Phase.Focus,
     )
 }

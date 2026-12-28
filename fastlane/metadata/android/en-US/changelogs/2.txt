@@ -1,0 +1,7 @@
+A more robust Pora. The screens look the same.
+
+* A change of the phone's clock does not change a running timer, Pomodoro or stopwatch
+* No crash on Android 12 when exact alarms are not allowed
+* The button in the notification always stops the ring
+* Alerts work better on Android 8 and with a screen reader
+* Less work for the phone while the app is open
