@@ -1,31 +1,72 @@
-# Pora
+<p align="center">
+  <img src="docs/header.png" width="100%" alt="Pora, a clock you can read from across the desk. Also a Pomodoro, a timer and a stopwatch.">
+</p>
 
-A minimal clock for Android. It is also a Pomodoro, a timer and a stopwatch.
+**Pora** turns an Android phone into a quiet desk clock. The digits fill the screen, and all other things go away when you do not need them.
+
 "Pora" is Polish for "it is time".
 
-- Tap the screen to show or hide the controls. Swipe left or right to change the mode.
-- In Pomodoro and Timer, swipe up or down on the digits to change the time, also while it runs. The hours and the minutes change separately.
-- In Pomodoro, choose focus, break or long break at the top. Then set its length with minus and plus. Hold to go faster.
-- A Pomodoro session has four rounds and ends with the long break. The line shows the full session. "Start over" goes back to the setup.
-- The screen stays on while the app is in front.
-- The digits never move or change size when the controls show or hide.
+<p align="center">
+  <img src="docs/modes.png" width="100%" alt="Five screens: the clock, a focus round, the start of a break, the timer and the stopwatch">
+</p>
 
-## Build
+## Why it is different
 
-You need JDK 17 or newer and the Android SDK (platform 37.1, build tools 36).
+- **Only digits.** One tap hides all the controls. One more tap shows them again.
+- **Nothing jumps.** The digits never move or change size.
+- **Only hours and minutes.** No seconds that take your attention.
+- **Color has a meaning.** Orange is focus. Blue is a break. When a part ends, the full screen changes color.
+- **Always on.** The screen stays on while the app is open.
+
+## On your desk
+
+It works in portrait and in landscape. It follows the dark or light theme of the phone.
+
+| Dark | Light |
+|:---:|:---:|
+| <img src="docs/desk.png" alt="The clock in landscape on a black screen"> | <img src="docs/light.png" alt="A focus round in landscape on a light screen"> |
+
+## How to use it
+
+| Do this | Result |
+|---|---|
+| Tap the screen | Show or hide the controls |
+| Swipe left or right | Change the mode |
+| Swipe up or down on the digits | Change the time, also while it runs. Hours and minutes change separately. |
+| Hold minus or plus | Change the time faster |
+
+### The Pomodoro
+
+A session has four focus rounds, with a break after each one. The last break is long. One line shows the full session, and it fills while you work.
+
+- Choose **Focus**, **Break** or **Long break** at the top to set its length. The app starts with 25, 5 and 15 minutes.
+- **Skip** ends the current part.
+- **Start over** ends the session and goes back to the setup.
+
+## Build it
+
+You need JDK 17 or newer and the Android SDK (platform 37.1, build tools 36). The app runs on Android 8.0 and newer.
+
+```bash
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+Then install it on a connected phone:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+<details>
+<summary>Notes for development</summary>
 
 On the Mac where this project started, Java 21 is in `~/Library/Android/jdk-21`:
 
 ```bash
 export JAVA_HOME=~/Library/Android/jdk-21/Contents/Home
-./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## Change the name
-
-Edit `app.name` in `gradle.properties`. `app.id` is the permanent ID on the phone. A new ID installs as a new app.
-
-## Code
+The app uses Kotlin and Jetpack Compose, without Material.
 
 | File | Content |
 |---|---|
@@ -35,6 +76,14 @@ Edit `app.name` in `gradle.properties`. `app.id` is the permanent ID on the phon
 | `ClockApp.kt` | The screen, the controls and the colors. |
 | `Store.kt` | Saves the state on the phone. |
 
+To change the name, edit `app.name` in `gradle.properties`. `app.id` is the permanent ID on the phone. A new ID installs as a new app.
+
+</details>
+
 ## Known limits
 
 The app makes a sound only while it is open. An alert with the screen off, or from a different app, is not there yet.
+
+## Credits
+
+The font is [TeX Gyre Heros](third_party/TeX-Gyre-Heros.md), under the GUST Font License.
