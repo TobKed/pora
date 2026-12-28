@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 
 /** The icons from the design, on a grid of 24 x 24. */
 enum class Glyph(data: String, val filled: Boolean = false) {
-    Cross("M6 6l12 12M18 6L6 18"),
     Reset("M4 4.5v5h5M4.6 9.5a8 8 0 1 1 -.4 4"),
     Minus("M5 12h14"),
     Plus("M5 12h14M12 5v14"),

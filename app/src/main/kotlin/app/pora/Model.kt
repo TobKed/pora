@@ -3,12 +3,15 @@ package app.pora
 import kotlin.math.max
 
 const val MINUTE = 60_000L
-const val ROUNDS = 4
 const val MAX_MINUTES = 720
 
-enum class Mode(val title: String) { Clock("Clock"), Focus("Focus"), Timer("Timer"), Stopwatch("Stopwatch") }
+enum class Mode(val title: String) { Clock("Clock"), Focus("Pomodoro"), Timer("Timer"), Stopwatch("Stopwatch") }
 
 enum class Phase(val title: String) { Focus("Focus"), Short("Break"), Long("Long break") }
+
+/** A full session, in order. */
+val SESSION = List(3) { listOf(Phase.Focus, Phase.Short) }.flatten() + Phase.Focus + Phase.Long
+const val ROUNDS = 4
 
 enum class Status { Idle, Running, Paused, Done }
 
@@ -21,9 +24,10 @@ data class Run(val status: Status = Status.Idle, val acc: Long = 0, val since: L
 /** All the facts that the app must keep. Times are wall-clock milliseconds, so they stay correct after a restart. */
 data class AppState(
     val mode: Mode = Mode.Clock,
-    val phase: Phase = Phase.Focus,
-    /** The focus rounds that are complete, before the current phase. */
-    val rounds: Int = 0,
+    /** The part whose length the setup shows. */
+    val edit: Phase = Phase.Focus,
+    /** The place in [SESSION]. */
+    val step: Int = 0,
     val focusMinutes: Int = 25,
     val shortMinutes: Int = 5,
     val longMinutes: Int = 15,
@@ -61,29 +65,33 @@ data class AppState(
 
     fun left(m: Mode, now: Long): Long = max(0, total(m) - (run(m)?.elapsed(now) ?: 0))
 
-    /** The phase that comes after this one. */
-    val nextPhase
-        get() = when {
-            phase != Phase.Focus -> Phase.Focus
-            rounds + 1 >= ROUNDS -> Phase.Long
-            else -> Phase.Short
+    /** The part that runs now. In the setup, it is the part that the screen shows. */
+    val phase get() = if (focus.status == Status.Idle) edit else SESSION[step]
+
+    /** The part that comes after this one. Null at the end of the session. */
+    val nextPhase get() = SESSION.getOrNull(step + 1)
+
+    /** From 1 to 4. A break belongs to the round before it. */
+    val round get() = step / 2 + 1
+
+    /** All rounds and the long break are complete. */
+    val sessionOver get() = focus.status == Status.Done && nextPhase == null
+
+    /** Skip has no use before the start, and when the next part is focus or the end. */
+    val canSkip
+        get() = when (focus.status) {
+            Status.Idle -> false
+            Status.Done -> nextPhase != null && nextPhase != Phase.Focus
+            else -> true
         }
 
-    private fun advance() = copy(
-        phase = nextPhase,
-        rounds = when (phase) {
-            Phase.Focus -> (rounds + 1).coerceAtMost(ROUNDS)
-            Phase.Short -> rounds
-            Phase.Long -> 0
-        },
-        focusExtra = 0,
-    )
+    /** Start a part. After the last part, go back to the setup. */
+    private fun goTo(step: Int, now: Long) =
+        if (step in SESSION.indices) copy(step = step, focusExtra = 0, focus = Run(Status.Running, 0, now))
+        else startOver()
 
-    val roundsDone
-        get() = (if (phase == Phase.Focus && focus.status == Status.Done) rounds + 1 else rounds).coerceAtMost(ROUNDS)
-
-    /** Show a phase, to set its length or to start with it. Only for a Pomodoro that does not run. */
-    fun pick(p: Phase) = if (focus.status == Status.Idle) copy(phase = p) else this
+    /** End the session and go back to the setup. The lengths stay. */
+    fun startOver() = copy(step = 0, edit = Phase.Focus, focusExtra = 0, focus = Run())
 
     /** The large round button. */
     fun main(now: Long): AppState {
@@ -91,25 +99,29 @@ data class AppState(
         return when (r.status) {
             Status.Done ->
                 if (mode == Mode.Timer) reset()
-                else advance().with(mode, Run(Status.Running, 0, now))
+                else goTo(step + 1, now)
             Status.Running -> with(mode, Run(Status.Paused, r.elapsed(now)))
-            else -> with(mode, Run(Status.Running, r.acc, now))
+            // A session always starts with focus, also when the setup shows a break.
+            else -> if (mode == Mode.Focus && r.status == Status.Idle) goTo(0, now)
+            else with(mode, Run(Status.Running, r.acc, now))
         }
     }
 
-    fun reset() = with(mode, Run()).let {
-        when (mode) {
-            Mode.Timer -> it.copy(extra = 0)
-            Mode.Focus -> it.copy(focusExtra = 0)
-            else -> it
-        }
+    fun reset() = when (mode) {
+        Mode.Focus -> startOver()
+        Mode.Timer -> copy(timer = Run(), extra = 0)
+        else -> with(mode, Run())
     }
 
-    /** End this focus phase now. */
-    fun skip() = with(Mode.Focus, Run(Status.Done, total(Mode.Focus)))
+    /** End the part that runs. When a break is next, skip that break and start the next focus round. */
+    fun skip(now: Long) = when {
+        !canSkip -> this
+        focus.status == Status.Done -> goTo(step + 2, now)
+        else -> copy(focus = Run(Status.Done, total(Mode.Focus)))
+    }
 
-    /** Go to the next phase, but do not start it. */
-    fun notNow() = advance().with(Mode.Focus, Run())
+    /** Show a part in the setup, to change its length. */
+    fun pick(p: Phase) = if (focus.status == Status.Idle) copy(edit = p) else this
 
     fun less() = setLength { (it - if (it <= 10) 1 else if (it <= 60) 5 else 15).coerceAtLeast(1) }
 

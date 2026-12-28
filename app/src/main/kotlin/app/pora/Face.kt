@@ -13,9 +13,9 @@ data class Face(
     val label: String,
     /** The empty 00 hours of a counter. */
     val quietHours: Boolean,
-    /** From 0 to 1. Null when there is no line. */
+    /** The part of the current counter that is complete, from 0 to 1. Null when there is no such counter. */
     val progress: Float?,
-    /** The next phase is a break, or this phase is a break. */
+    /** A break runs, or a break is next. */
     val isBreak: Boolean,
 )
 
@@ -48,15 +48,20 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
         }
         Mode.Focus, Mode.Timer -> {
             val left = left(mode, now)
-            total = if (done && mode == Mode.Focus) minutes(coming) else ((left + MINUTE - 1) / MINUTE).toInt()
+            total = if (done && mode == Mode.Focus) (coming?.let(::minutes) ?: 0) else ((left + MINUTE - 1) / MINUTE).toInt()
             if (!done) progress = 1f - left.toFloat() / total(mode)
-            val name = if (mode == Mode.Timer) mode.title else phase.title
+            val name = when {
+                mode == Mode.Timer -> mode.title
+                phase == Phase.Focus && status != Status.Idle -> "Focus $round of $ROUNDS"
+                else -> phase.title
+            }
             label = when (status) {
                 Status.Running -> "$name until ${time.format(at(now + left))}"
-                Status.Paused -> "Paused"
+                Status.Paused -> "$name, paused"
                 Status.Done -> when {
                     mode == Mode.Timer -> "Time's up"
-                    coming == Phase.Focus -> "Back to focus"
+                    coming == null -> "All $ROUNDS rounds done"
+                    coming == Phase.Focus -> "Ready for focus ${round + 1} of $ROUNDS"
                     coming == Phase.Long -> "Time for a long break"
                     else -> "Time for a break"
                 }
@@ -71,6 +76,6 @@ fun AppState.face(now: Long, zone: ZoneId = ZoneId.systemDefault()): Face {
         label = label,
         quietHours = mode != Mode.Clock && hh == "00",
         progress = progress,
-        isBreak = mode == Mode.Focus && coming != Phase.Focus,
+        isBreak = mode == Mode.Focus && status != Status.Idle && coming != null && coming != Phase.Focus,
     )
 }

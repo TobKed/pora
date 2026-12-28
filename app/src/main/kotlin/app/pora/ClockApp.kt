@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -42,13 +42,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
@@ -76,15 +83,19 @@ private val Heros = FontFamily(Font(R.font.heros_regular, FontWeight.Normal), Fo
 private class Palette(
     val ground: Color, val ink: Color, val muted: Color, val faint: Color,
     val track: Color, val orange: Color, val blue: Color, val onFill: Color,
+    /** The parts of the session that are not complete. */
+    val dimOrange: Color, val dimBlue: Color, val dimFill: Color,
 )
 
 private val Dark = Palette(
     ground = Color(0xFF000000), ink = Color(0xFFF4F4F1), muted = Color(0xFF94948E), faint = Color(0xFF5E5E59),
     track = Color(0xFF2A2A28), orange = Color(0xFFFF6A3D), blue = Color(0xFF5AAEFF), onFill = Color(0xFF000000),
+    dimOrange = Color(0xFF4A281C), dimBlue = Color(0xFF1B3A57), dimFill = Color(0x47000000),
 )
 private val Light = Palette(
     ground = Color(0xFFF5F4F1), ink = Color(0xFF111110), muted = Color(0xFF5F5F5A), faint = Color(0xFF8C8B85),
     track = Color(0xFFDAD8D1), orange = Color(0xFFB83A0B), blue = Color(0xFF1D5FBF), onFill = Color(0xFFFFFFFF),
+    dimOrange = Color(0xFFE9CBBE), dimBlue = Color(0xFFBFD3EE), dimFill = Color(0x59FFFFFF),
 )
 
 /** How far a finger moves for one minute and for one hour. */
@@ -282,10 +293,11 @@ private fun Screen(
                 Alignment.CenterVertically,
             ) {
                 Label(face.label, muted, 17)
-                if (state.mode == Mode.Focus) Rounds(state, done, if (done) p.onFill else p.orange, p.faint)
             }
 
-            face.progress?.let { progress ->
+            if (state.mode == Mode.Focus) {
+                Session(state, if (done) 1f else face.progress ?: 0f, p, Modifier.offset(f.edge.dp, (f.lineTop - 1).dp).size(f.lineWidth.dp, 5.dp))
+            } else face.progress?.let { progress ->
                 Canvas(Modifier.offset(f.edge.dp, f.lineTop.dp).size(f.lineWidth.dp, 3.dp)) {
                     val corner = CornerRadius(size.height / 2)
                     drawRoundRect(p.track, cornerRadius = corner)
@@ -297,7 +309,7 @@ private fun Screen(
                 val place =
                     if (f.wide) {
                         // A small button has empty space around its icon. Move it out, so the icon is in line with the digits.
-                        val last = state.mode == Mode.Stopwatch || done || (state.mode == Mode.Timer && status != Status.Idle)
+                        val last = state.mode == Mode.Stopwatch || (done && !(state.mode == Mode.Focus && state.canSkip)) || (state.mode == Mode.Timer && status != Status.Idle)
                         val outset = if (last) 0 else 12
                         Modifier.align(Alignment.BottomEnd).padding(end = (f.edge - outset).coerceAtLeast(0f).dp, bottom = 14.dp)
                     }
@@ -334,14 +346,20 @@ private fun Controls(
     val big = if (wide) 52.dp else 72.dp
 
     @Composable
-    fun small(icon: Glyph, name: String, repeats: Boolean = false, change: (AppState) -> AppState) =
+    fun small(icon: Glyph, name: String, caption: Boolean = false, repeats: Boolean = false, change: (AppState) -> AppState) =
         Press(enabled, { act { s, _ -> change(s) } }, Modifier.size(side).semantics { contentDescription = name }, repeats = repeats) {
             Icon(icon, 24.dp, muted)
+            // The word is wider than the button. A screen reader already reads the name of the button.
+            if (caption) Label(
+                name, muted, 13,
+                modifier = Modifier.wrapContentSize(unbounded = true).offset(y = if (wide) 21.dp else 24.dp).clearAndSetSemantics {},
+            )
         }
 
     Row(modifier, Arrangement.spacedBy(if (wide) 10.dp else 32.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         when {
-            done && mode == Mode.Focus -> small(Glyph.Cross, "Not now") { it.notNow() }
+            mode == Mode.Focus && run.status != Status.Idle && !state.sessionOver ->
+                small(Glyph.Reset, "Start over", caption = true) { it.startOver() }
             run.started -> small(Glyph.Reset, "Reset") { it.reset() }
             run.status == Status.Idle && mode != Mode.Stopwatch -> small(Glyph.Minus, "Less time", repeats = true) { it.less() }
             !wide -> Spacer(Modifier.width(side))
@@ -349,7 +367,7 @@ private fun Controls(
 
         val (icon, name) = when {
             run.status == Status.Running -> Glyph.Pause to "Pause"
-            done && mode == Mode.Timer -> Glyph.Check to "Done"
+            done && (mode == Mode.Timer || state.sessionOver) -> Glyph.Check to "Done"
             done -> Glyph.Play to if (state.nextPhase == Phase.Focus) "Start focus" else "Start break"
             run.status == Status.Paused -> Glyph.Play to "Continue"
             else -> Glyph.Play to "Start"
@@ -360,25 +378,40 @@ private fun Controls(
         ) { Icon(icon, 28.dp, ground) }
 
         when {
-            mode == Mode.Focus && run.started -> small(Glyph.Skip, "Skip to the next part") { it.skip() }
+            mode == Mode.Focus && state.canSkip ->
+                small(Glyph.Skip, if (done) "Skip break" else "Skip", caption = true) { it.skip(System.currentTimeMillis()) }
             mode != Mode.Stopwatch && run.status == Status.Idle -> small(Glyph.Plus, "More time", repeats = true) { it.more() }
             !wide -> Spacer(Modifier.width(side))
         }
     }
 }
 
-/** The four dots of the focus rounds. */
+/** The full session on one line. Each part is as long as its minutes. Orange is focus and blue is a break. */
 @Composable
-private fun Rounds(state: AppState, done: Boolean, color: Color, faint: Color) {
-    val full = state.roundsDone
-    Row(
-        Modifier.offset(y = 1.dp).semantics { contentDescription = "$full of $ROUNDS focus rounds done" },
-        Arrangement.spacedBy(7.dp),
-    ) {
-        for (i in 0 until ROUNDS) {
-            val current = i == full && state.phase == Phase.Focus && !done
-            val c = if (done || i < full || current) color else faint
-            Box(Modifier.size(8.dp).then(if (i < full) Modifier.background(c, CircleShape) else Modifier.border(1.5.dp, c, CircleShape)))
+private fun Session(state: AppState, progress: Float, p: Palette, modifier: Modifier) {
+    val status = state.focus.status
+    val name = if (status == Status.Idle) "$ROUNDS focus rounds with breaks" else "Round ${state.round} of $ROUNDS"
+    Canvas(modifier.semantics { contentDescription = name }) {
+        val gap = 4.dp.toPx()
+        val unit = (size.width - gap * (SESSION.size - 1)) / SESSION.sumOf { state.minutes(it) }
+        val corner = CornerRadius(size.height / 2)
+        var x = 0f
+        SESSION.forEachIndexed { i, phase ->
+            val part = Size(unit * state.minutes(phase), size.height)
+            val full = when {
+                status == Status.Idle || i > state.step -> 0f
+                i < state.step -> 1f
+                else -> progress
+            }
+            val focus = phase == Phase.Focus
+            val done = status == Status.Done
+            val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset(x, 0f), part), corner)) }
+            drawPath(shape, if (done) p.dimFill else if (focus) p.dimOrange else p.dimBlue)
+            // The part keeps its round ends while it fills.
+            clipPath(shape) {
+                drawRect(if (done) p.onFill else if (focus) p.orange else p.blue, Offset(x, 0f), Size(part.width * full, part.height))
+            }
+            x += part.width + gap
         }
     }
 }
@@ -411,7 +444,8 @@ private fun Press(
         }
     }
     Box(
-        Modifier.alpha(alpha).then(modifier).clickable(source, indication = null, enabled = enabled, role = role) {
+        // This strategy does not cut off a word that is wider than the button.
+        Modifier.graphicsLayer { this.alpha = alpha; compositingStrategy = CompositingStrategy.ModulateAlpha }.then(modifier).clickable(source, indication = null, enabled = enabled, role = role) {
             // The end of a long hold is not one more step.
             if (held) held = false else action()
         },

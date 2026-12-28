@@ -10,23 +10,24 @@ class Store(context: Context) {
 
     fun load() = AppState(
         mode = prefs.enum("mode", Mode.Clock),
-        phase = prefs.enum("phase", Phase.Focus),
-        rounds = prefs.getInt("rounds", 0),
+        edit = prefs.enum("edit", Phase.Focus),
+        step = prefs.getInt("step", 0).coerceIn(SESSION.indices),
         focusMinutes = prefs.getInt("focusMinutes", 25),
         shortMinutes = prefs.getInt("shortMinutes", 5),
         longMinutes = prefs.getInt("longMinutes", 15),
         preset = prefs.getInt("preset", 10),
         extra = prefs.getInt("extra", 0),
         focusExtra = prefs.getInt("focusExtra", 0),
-        focus = prefs.run("focus"),
+        // An older version of the app did not save the step, so its session cannot continue.
+        focus = if (prefs.contains("step")) prefs.run("focus") else Run(),
         timer = prefs.run("timer"),
         stopwatch = prefs.run("stopwatch"),
     )
 
     fun save(s: AppState) = prefs.edit {
         putString("mode", s.mode.name)
-        putString("phase", s.phase.name)
-        putInt("rounds", s.rounds)
+        putString("edit", s.edit.name)
+        putInt("step", s.step)
         putInt("focusMinutes", s.focusMinutes)
         putInt("shortMinutes", s.shortMinutes)
         putInt("longMinutes", s.longMinutes)

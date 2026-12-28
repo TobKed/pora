@@ -22,7 +22,7 @@ class ModelTest {
 
     @Test fun focusShowsItsEndAndBecomesDone() {
         val s = AppState(mode = Mode.Focus).main(t0)
-        assertEquals("Focus until 12:35", s.at(t0).label)
+        assertEquals("Focus 1 of 4 until 12:35", s.at(t0).label)
         assertEquals("25", s.at(t0).minutes)
         assertEquals("25", s.at(t0 + 59_000).minutes)
         assertEquals("01", s.at(t0 + 25 * MINUTE - 1).minutes)
@@ -34,25 +34,52 @@ class ModelTest {
         assertTrue(d.at(t0).isBreak)
     }
 
-    @Test fun fourRoundsThenLongBreakThenStartAgain() {
-        var s = AppState(mode = Mode.Focus)
-        val phases = mutableListOf<Phase>()
-        repeat(8) {
-            phases += s.phase
-            s = s.skip().notNow()
+    @Test fun aSessionHasFourRoundsAndThenEnds() {
+        var s = AppState(mode = Mode.Focus).main(t0)
+        val labels = mutableListOf<String>()
+        while (true) {
+            labels += s.at(t0).label.substringBefore(" until")
+            s = s.skip(t0)
+            if (s.sessionOver) break
+            s = s.main(t0)
         }
-        val pair = listOf(Phase.Focus, Phase.Short)
-        assertEquals(pair + pair + pair + listOf(Phase.Focus, Phase.Long), phases)
-        assertEquals(Phase.Focus to 0, s.phase to s.rounds)
-        assertEquals(0, s.roundsDone)
+        assertEquals(
+            listOf("Focus 1 of 4", "Break", "Focus 2 of 4", "Break", "Focus 3 of 4", "Break", "Focus 4 of 4", "Long break"), labels,
+        )
+        assertEquals("All 4 rounds done", s.at(t0).label)
+        assertFalse(s.canSkip)
+        assertEquals(AppState(mode = Mode.Focus), s.main(t0))
     }
 
-    @Test fun roundsDoneCountsAFocusPhaseWhenItEnds() {
-        val s = AppState(mode = Mode.Focus)
-        assertEquals(0, s.roundsDone)
-        assertEquals(1, s.skip().roundsDone)
-        assertEquals(1, s.skip().notNow().roundsDone)
-        assertEquals(1, s.skip().notNow().skip().notNow().roundsDone)
+    @Test fun startOverClearsTheSessionAtEachPoint() {
+        val setup = AppState(mode = Mode.Focus, focusMinutes = 30)
+        var s = setup.main(t0)
+        while (!s.sessionOver) {
+            assertEquals(setup, s.startOver())
+            assertEquals(setup, s.main(t0 + MINUTE).startOver())
+            s = s.skip(t0)
+            assertEquals(setup, s.startOver())
+            if (!s.sessionOver) s = s.main(t0)
+        }
+    }
+
+    @Test fun skipBreakStartsTheNextRound() {
+        val done = AppState(mode = Mode.Focus).main(t0).skip(t0)
+        assertTrue(done.canSkip)
+        val s = done.skip(t0)
+        assertEquals("Focus 2 of 4 until 12:35", s.at(t0).label)
+        val breakDone = done.main(t0).skip(t0)
+        assertEquals("Ready for focus 2 of 4", breakDone.at(t0).label)
+        assertFalse(breakDone.canSkip)
+        val last = AppState(mode = Mode.Focus, step = 6, focus = Run(Status.Done))
+        assertEquals("Time for a long break", last.at(t0).label)
+        assertEquals(AppState(mode = Mode.Focus), last.skip(t0))
+    }
+
+    @Test fun aSessionStartsWithFocusAlsoWhenTheSetupShowsABreak() {
+        val s = AppState(mode = Mode.Focus).pick(Phase.Long)
+        assertEquals("15", s.at(t0).minutes)
+        assertEquals("Focus 1 of 4 until 12:35", s.main(t0).at(t0).label)
     }
 
     @Test fun eachPartOfThePomodoroHasItsOwnLength() {
@@ -60,7 +87,7 @@ class ModelTest {
         assertEquals(listOf(30, 6, 10), Phase.entries.map { s.minutes(it) })
         assertEquals(10, s.preset)
         s = s.main(t0)
-        assertEquals("Focus until 12:40", s.at(t0).label)
+        assertEquals("Focus 1 of 4 until 12:40", s.at(t0).label)
         s = s.tick(t0 + 30 * MINUTE)
         assertEquals("06", s.at(t0).minutes)
         assertEquals("Break until 12:16", s.main(t0).at(t0).label)
@@ -71,12 +98,6 @@ class ModelTest {
         assertEquals(s, s.more())
         assertEquals(s, s.less())
         assertEquals(s, s.pick(Phase.Long))
-    }
-
-    @Test fun aLookAtTheBreaksDoesNotCountRounds() {
-        val s = AppState(mode = Mode.Focus).pick(Phase.Long).pick(Phase.Short)
-        assertEquals(0, s.roundsDone)
-        assertEquals(0, s.skip().notNow().roundsDone)
     }
 
     @Test fun pauseKeepsTheTime() {
@@ -121,15 +142,15 @@ class ModelTest {
 
     @Test fun aSwipeOnARunningPomodoroIsOnlyForThatPart() {
         val s = AppState(mode = Mode.Focus).main(t0).adjust(5, t0)
-        assertEquals("Focus until 12:40", s.at(t0).label)
-        val next = s.skip().notNow().skip().notNow()
-        assertEquals(Phase.Focus, next.phase)
+        assertEquals("Focus 1 of 4 until 12:40", s.at(t0).label)
+        val next = s.skip(t0).skip(t0)
+        assertEquals(2, next.round)
         assertEquals("25", next.at(t0).minutes)
         assertEquals("25", s.reset().at(t0).minutes)
     }
 
     @Test fun aSwipeDoesNothingOnTheOtherScreens() {
-        for (s in listOf(AppState(), AppState(mode = Mode.Stopwatch), AppState(mode = Mode.Focus).skip())) {
+        for (s in listOf(AppState(), AppState(mode = Mode.Stopwatch), AppState(mode = Mode.Focus).main(t0).skip(t0))) {
             assertEquals(s, s.adjust(5, t0))
         }
     }
