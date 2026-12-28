@@ -10,6 +10,7 @@ AutoName: Pora
 
 RepoType: git
 Repo: https://github.com/TobKed/pora.git
+Binaries: https://github.com/TobKed/pora/releases/download/v%v/pora-%v.apk
 
 Builds:
   - versionName: 0.1.0
@@ -18,6 +19,9 @@ Builds:
     subdir: app
     gradle:
       - yes
+
+# The SHA-256 of the release certificate, in lower case and without colons.
+# AllowedAPKSigningKeys: <from scripts/create-release-key.sh>
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[\d.]+$

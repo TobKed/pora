@@ -29,6 +29,9 @@ Before you send it to F-Droid:
 
 1. Make the repository public. F-Droid builds the app from the public source code.
 2. Publish a release, and set the `commit` in the recipe to the full commit ID of its tag.
-3. Copy the recipe to `metadata/io.github.tobked.pora.yml` in your fork of [fdroiddata](https://gitlab.com/fdroid/fdroiddata), and open a merge request.
+3. Set `AllowedAPKSigningKeys` to the SHA-256 that `create-release-key.sh` showed.
+4. Copy the recipe to `metadata/io.github.tobked.pora.yml` in your fork of [fdroiddata](https://gitlab.com/fdroid/fdroiddata), and open a merge request.
+
+The build is reproducible: a build on a Mac and a build on GitHub gave the same file. F-Droid can therefore publish the APK with your signature, and people can change between GitHub and F-Droid without a new install.
 
 The [F-Droid policy](https://f-droid.org/en/docs/Inclusion_Policy/) asks for 6 months of development in public. There are exceptions, for example for an app that has users already.
