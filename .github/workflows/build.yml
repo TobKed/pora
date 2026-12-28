@@ -30,3 +30,9 @@ jobs:
           name: pora-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+      # To compare with a local build. F-Droid builds the app again from the source code.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pora-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 14

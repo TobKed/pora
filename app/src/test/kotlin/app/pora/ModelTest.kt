@@ -119,40 +119,31 @@ class ModelTest {
 
     @Test fun aSwipeSetsTheLengthBeforeTheStart() {
         val s = AppState(mode = Mode.Timer)
-        assertEquals(13, s.adjust(3, t0).preset)
-        assertEquals(1, s.adjust(-30, t0).preset)
-        assertEquals(70, s.adjust(60, t0).preset)
-        assertEquals(10, s.adjust(-60, t0).preset)
-        assertEquals(720, s.copy(preset = 715).adjust(9, t0).preset)
-        assertEquals(700, s.copy(preset = 700).adjust(60, t0).preset)
-        val f = AppState(mode = Mode.Focus).adjust(7, t0).pick(Phase.Short).adjust(-2, t0)
+        assertEquals(13, s.adjust(3).preset)
+        assertEquals(1, s.adjust(-30).preset)
+        assertEquals(70, s.adjust(60).preset)
+        assertEquals(10, s.adjust(-60).preset)
+        assertEquals(720, s.copy(preset = 715).adjust(9).preset)
+        assertEquals(700, s.copy(preset = 700).adjust(60).preset)
+        val f = AppState(mode = Mode.Focus).adjust(7).pick(Phase.Short).adjust(-2)
         assertEquals(listOf(32, 3, 15), Phase.entries.map { f.minutes(it) })
     }
 
-    @Test fun aSwipeOnARunningTimerChangesOnlyTheTimeLeft() {
-        val at = t0 + 5 * MINUTE + 30_000 // 4:30 left, the screen shows 5
-        val s = AppState(mode = Mode.Timer).main(t0)
-        assertEquals("08", s.adjust(3, at).at(at).minutes)
-        assertEquals("01", s.adjust(-30, at).at(at).minutes)
-        assertEquals(Status.Running, s.adjust(-30, at).tick(at).timer.status)
-        assertEquals(10, s.adjust(3, at).preset)
-        assertEquals("10", s.adjust(3, at).reset().at(at).minutes)
-        assertEquals("10", s.adjust(1, t0).tick(t0 + 11 * MINUTE).main(t0).at(t0).minutes)
-    }
-
-    @Test fun aSwipeOnARunningPomodoroIsOnlyForThatPart() {
-        val s = AppState(mode = Mode.Focus).main(t0).adjust(5, t0)
-        assertEquals("Focus 1 of 4 until 12:40", s.at(t0).label)
-        val next = s.skip(t0).skip(t0)
-        assertEquals(2, next.round)
-        assertEquals("25", next.at(t0).minutes)
-        assertEquals("25", s.reset().at(t0).minutes)
-    }
-
-    @Test fun aSwipeDoesNothingOnTheOtherScreens() {
-        for (s in listOf(AppState(), AppState(mode = Mode.Stopwatch), AppState(mode = Mode.Focus).main(t0).skip(t0))) {
-            assertEquals(s, s.adjust(5, t0))
+    @Test fun theTimeIsLockedAfterTheStart() {
+        for (mode in listOf(Mode.Timer, Mode.Focus)) {
+            val running = AppState(mode = mode).main(t0)
+            val paused = running.main(t0 + MINUTE)
+            val done = running.tick(t0 + 60 * MINUTE)
+            assertEquals(listOf(Status.Running, Status.Paused, Status.Done), listOf(running, paused, done).map { it.run()?.status })
+            for (s in listOf(running, paused, done)) {
+                assertFalse(s.adjustable)
+                assertEquals(s, s.adjust(5))
+                assertEquals(s, s.adjust(60))
+                assertEquals(s, s.less())
+                assertEquals(s, s.more())
+            }
         }
+        for (mode in listOf(Mode.Clock, Mode.Stopwatch)) assertEquals(AppState(mode = mode), AppState(mode = mode).adjust(5))
     }
 
     @Test fun aTimerThatEndsInTheBackgroundComesToTheFront() {

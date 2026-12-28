@@ -16,8 +16,6 @@ class Store(context: Context) {
         shortMinutes = prefs.getInt("shortMinutes", 5),
         longMinutes = prefs.getInt("longMinutes", 15),
         preset = prefs.getInt("preset", 10),
-        extra = prefs.getInt("extra", 0),
-        focusExtra = prefs.getInt("focusExtra", 0),
         // An older version of the app did not save the step, so its session cannot continue.
         focus = if (prefs.contains("step")) prefs.run("focus") else Run(),
         timer = prefs.run("timer"),
@@ -32,8 +30,6 @@ class Store(context: Context) {
         putInt("shortMinutes", s.shortMinutes)
         putInt("longMinutes", s.longMinutes)
         putInt("preset", s.preset)
-        putInt("extra", s.extra)
-        putInt("focusExtra", s.focusExtra)
         run("focus", s.focus)
         run("timer", s.timer)
         run("stopwatch", s.stopwatch)

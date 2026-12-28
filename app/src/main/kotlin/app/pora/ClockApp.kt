@@ -7,8 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -105,6 +104,9 @@ private val Light = Palette(
 private val MINUTE_STEP = 14.dp
 private val HOUR_STEP = 48.dp
 
+/** A finger that starts this near to the top or the bottom wants the phone, not the app. */
+private val EDGE = 40.dp
+
 private const val CONTROLS_MS = 4_000L
 
 /** An alert that is later than this is old news, for example when the app was closed. */
@@ -114,7 +116,7 @@ private const val FRESH_MS = 5_000L
 private fun fade(target: Color) = animateColorAsState(target, tween(600), label = "color").value
 
 @Composable
-fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, chime: () -> Unit) {
+fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, ring: () -> Unit, onControls: (Boolean) -> Unit) {
     var state by remember { mutableStateOf(load()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var controls by remember { mutableStateOf(true) }
@@ -154,7 +156,7 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, chime: () -> Unit) 
                     val ended = state.endsNow(now, FRESH_MS)
                     controls = true
                     update(next)
-                    if (ended) chime()
+                    if (ended) ring()
                     break
                 }
                 delay(minOf(1000 - now % 1000, (end ?: Long.MAX_VALUE) - now).coerceAtLeast(1))
@@ -171,6 +173,8 @@ fun ClockApp(load: () -> AppState, save: (AppState) -> Unit, chime: () -> Unit) 
             controls = false
         }
     }
+
+    LaunchedEffect(controls || !canHide) { onControls(controls || !canHide) }
 
     val density = LocalDensity.current
     // The layout is fixed, so very large system text has a limit here.
@@ -222,8 +226,8 @@ private fun Screen(
     val adjustable by rememberUpdatedState(state.adjustable)
     val haptics = LocalHapticFeedback.current
     val adjust by rememberUpdatedState { minutes: Int ->
-        act { s, at ->
-            s.adjust(minutes, at).also { if (it != s) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
+        act { s, _ ->
+            s.adjust(minutes).also { if (it != s) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
         }
     }
 
@@ -231,29 +235,35 @@ private fun Screen(
         Modifier
             .fillMaxSize()
             .background(background)
+            // Left and right change the mode. Up is more time, down is less.
+            // The hours and the minutes each have their half of the screen.
             .pointerInput(Unit) {
+                var start = Offset.Zero
+                var vertical: Boolean? = null
                 var x = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { x = 0f },
-                    onDragEnd = { if (abs(x) > 50.dp.toPx()) swipe(if (x < 0) 1 else -1) },
-                ) { change, dx -> x += dx; change.consume() }
-            }
-            // Up is more time, down is less. The hours and the minutes each have their half of the screen.
-            .pointerInput(Unit) {
                 var unit = 1
                 var way = 0f
-                detectVerticalDragGestures(
+                detectDragGestures(
                     onDragStart = { at ->
+                        start = at
+                        vertical = null
+                        x = 0f
                         way = 0f
                         val onHours = if (size.width > size.height) at.x < size.width / 2 else at.y < size.height / 2
                         unit = if (onHours) 60 else 1
                     },
-                ) { change, dy ->
+                    onDragEnd = { if (vertical == false && abs(x) > 50.dp.toPx()) swipe(if (x < 0) 1 else -1) },
+                ) { change, drag ->
                     change.consume()
-                    if (!adjustable) return@detectVerticalDragGestures
+                    x += drag.x
+                    // The first part of the movement decides the direction. A diagonal finger does not change the time.
+                    val total = change.position - start
+                    if (vertical == null && total.getDistance() > 12.dp.toPx()) vertical = abs(total.y) > 1.5f * abs(total.x)
+                    val edge = start.y < EDGE.toPx() || start.y > size.height - EDGE.toPx()
+                    if (vertical != true || edge || !adjustable) return@detectDragGestures
                     // A slow finger sets single minutes. A fast finger goes up to four times as far.
-                    val speed = abs(dy).toDp().value / (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1)
-                    way -= dy * if (unit == 1) 1 + (speed * 1.5f).coerceAtMost(3f) else 1f
+                    val speed = abs(drag.y).toDp().value / (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1)
+                    way -= drag.y * if (unit == 1) 1 + (speed * 1.5f).coerceAtMost(3f) else 1f
                     val step = (if (unit == 1) MINUTE_STEP else HOUR_STEP).toPx()
                     val steps = (way / step).toInt()
                     if (steps != 0) {

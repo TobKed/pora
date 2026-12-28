@@ -7,8 +7,8 @@ Pora turns your phone into a quiet desk clock. The digits fill the screen, and a
 * The digits never move or change size
 * Only hours and minutes, no seconds
 * A Pomodoro session of four rounds on one line, with lengths that you set
-* Swipe up or down on the digits to change the time
-* An exact alert at the end, also with the screen off
+* Swipe up or down on the digits to set the time
+* An alert at the exact end that rings until you react, also with the screen off
 * Portrait and landscape, dark and light
 
 Pora has no ads and no trackers. It does not use the internet.

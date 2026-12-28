@@ -17,7 +17,7 @@
 - **Only hours and minutes.** No seconds that take your attention.
 - **Color has a meaning.** Orange is focus. Blue is a break. When a part ends, the full screen changes color.
 - **Always on.** The screen stays on while the app is open.
-- **It wakes the phone.** When a timer or a Pomodoro part ends, the phone makes a sound, vibrates and shows the end, also with the screen off.
+- **It wakes the phone.** When a timer or a Pomodoro part ends, the phone rings, vibrates and shows the end, also with the screen off.
 
 ## On your desk
 
@@ -33,7 +33,7 @@ It works in portrait and in landscape. It follows the dark or light theme of the
 |---|---|
 | Tap the screen | Show or hide the controls |
 | Swipe left or right | Change the mode |
-| Swipe up or down on the digits | Change the time, also while it runs. Hours and minutes change separately. |
+| Swipe up or down on the digits | Set the time before the start. Hours and minutes change separately. After the start, the time is locked. |
 | Hold minus or plus | Change the time faster |
 
 ### The Pomodoro
@@ -50,7 +50,8 @@ At the first start of a timer, Android asks if Pora can send notifications. Allo
 
 - With the screen off or locked, the screen turns on and shows the end. You can start the next part there, without a PIN.
 - In a different app, a notification has a button for the next part.
-- The sound is the notification sound of the phone. Silent mode applies.
+- It rings and vibrates until you touch the screen or press a volume button, for one minute at most.
+- It uses the alarm sound and the alarm volume of the phone, so it also rings in silent mode.
 
 ## Install
 

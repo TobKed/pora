@@ -2,6 +2,6 @@ The first release of Pora.
 
 * Clock, Pomodoro, timer and stopwatch
 * A Pomodoro session of four rounds, with lengths that you set
-* Swipe on the digits to change the time
-* Alerts at the exact end, also with the screen off
+* Swipe on the digits to set the time
+* An alert at the exact end that rings until you react, also with the screen off
 * Portrait and landscape, dark and light

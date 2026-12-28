@@ -32,9 +32,6 @@ data class AppState(
     val shortMinutes: Int = 5,
     val longMinutes: Int = 15,
     val preset: Int = 10,
-    /** The minutes that a swipe added to, or removed from, a counter that started. They do not change the saved length. */
-    val extra: Int = 0,
-    val focusExtra: Int = 0,
     val focus: Run = Run(),
     val timer: Run = Run(),
     val stopwatch: Run = Run(),
@@ -61,7 +58,7 @@ data class AppState(
 
     /** The full length of the focus phase or of the timer. */
     fun total(m: Mode = mode): Long =
-        (if (m == Mode.Focus) minutes(phase) + focusExtra else preset + extra) * MINUTE
+        (if (m == Mode.Focus) minutes(phase) else preset) * MINUTE
 
     fun left(m: Mode, now: Long): Long = max(0, total(m) - (run(m)?.elapsed(now) ?: 0))
 
@@ -87,11 +84,11 @@ data class AppState(
 
     /** Start a part. After the last part, go back to the setup. */
     private fun goTo(step: Int, now: Long) =
-        if (step in SESSION.indices) copy(step = step, focusExtra = 0, focus = Run(Status.Running, 0, now))
+        if (step in SESSION.indices) copy(step = step, focus = Run(Status.Running, 0, now))
         else startOver()
 
     /** End the session and go back to the setup. The lengths stay. */
-    fun startOver() = copy(step = 0, edit = Phase.Focus, focusExtra = 0, focus = Run())
+    fun startOver() = copy(step = 0, edit = Phase.Focus, focus = Run())
 
     /** The large round button. */
     fun main(now: Long): AppState {
@@ -109,7 +106,7 @@ data class AppState(
 
     fun reset() = when (mode) {
         Mode.Focus -> startOver()
-        Mode.Timer -> copy(timer = Run(), extra = 0)
+        Mode.Timer -> copy(timer = Run())
         else -> with(mode, Run())
     }
 
@@ -127,25 +124,16 @@ data class AppState(
 
     fun more() = setLength { (it + if (it < 10) 1 else if (it < 60) 5 else 15).coerceAtMost(MAX_MINUTES) }
 
-    val adjustable get() = (mode == Mode.Focus || mode == Mode.Timer) && run()?.status != Status.Done
+    /** The time is locked after the start. */
+    val adjustable get() = (mode == Mode.Focus || mode == Mode.Timer) && run()?.status == Status.Idle
 
     /**
-     * A swipe on the digits. Before the start it changes the length. After the start it changes the time that is left.
+     * A swipe on the digits before the start.
      * A step of one hour that does not fit does nothing. Smaller steps stop at the limit.
      */
-    fun adjust(minutes: Int, now: Long): AppState {
-        if (!adjustable) return this
-        fun fit(from: Int): Int {
-            val to = from + minutes
-            return if (to in 1..MAX_MINUTES) to
-            else if (minutes % 60 == 0) from
-            else to.coerceIn(1, maxOf(from, MAX_MINUTES))
-        }
-        if (run()?.status == Status.Idle) return setLength(::fit)
-        // The number on the screen, so 4:30 counts as 5.
-        val shown = ((left(mode, now) + MINUTE - 1) / MINUTE).toInt()
-        val change = fit(shown) - shown
-        return if (mode == Mode.Timer) copy(extra = extra + change) else copy(focusExtra = focusExtra + change)
+    fun adjust(minutes: Int) = setLength { from ->
+        val to = from + minutes
+        if (to in 1..MAX_MINUTES) to else if (minutes % 60 == 0) from else to.coerceIn(1, MAX_MINUTES)
     }
 
     /** Change the length that the screen shows. Only for a counter that did not start. */
