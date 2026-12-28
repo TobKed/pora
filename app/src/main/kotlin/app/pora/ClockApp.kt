@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -286,6 +287,15 @@ private fun Screen(
             }
     ) {
         val f = remember(maxWidth, maxHeight) { Frame(maxWidth.value, maxHeight.value) }
+        val tabGap = if (f.wide) 4 else 2
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val tabScale = remember(f, density) {
+            fun width(m: Mode, bold: Boolean) = measurer.measure(m.title, labelStyle(p.ink, 16f, bold)).size.width / density.density
+            // Only one name is bold, but the size must not depend on the mode.
+            val text = Mode.entries.sumOf { width(it, false).toDouble() } + Mode.entries.maxOf { width(it, true) - width(it, false) }
+            f.tabScale(text.toFloat(), 4 * 20f + 3 * tabGap)
+        }
         val shift by animateFloatAsState(opticalShift(f, face.hours, face.minutes), tween(600), label = "shift")
 
         Canvas(
@@ -294,10 +304,17 @@ private fun Screen(
                 .clickable(remember { MutableInteractionSource() }, indication = null) { tap() }
                 .semantics {
                     contentDescription = "${face.hours}:${face.minutes}"
-                    if (state.adjustable) customActions = listOf(
-                        CustomAccessibilityAction("One minute more") { adjust(1); true },
-                        CustomAccessibilityAction("One minute less") { adjust(-1); true },
-                    )
+                    customActions = buildList {
+                        if (state.adjustable) {
+                            add(CustomAccessibilityAction("One minute more") { adjust(1); true })
+                            add(CustomAccessibilityAction("One minute less") { adjust(-1); true })
+                        }
+                        // Without the names of the modes, a screen reader needs a different way.
+                        if (tabScale == 0f && !done) {
+                            add(CustomAccessibilityAction("Next mode") { swipe(1); true })
+                            add(CustomAccessibilityAction("Previous mode") { swipe(-1); true })
+                        }
+                    }
                 }
         ) {
             drawDigits(f, face.hours, face.minutes, shift, hourColor, minuteColor)
@@ -351,16 +368,16 @@ private fun Screen(
                 Controls(state, f.wide, controls, ink, background, muted, act, place)
             }
 
-            if (!done) Row(
+            if (!done && tabScale > 0f) Row(
                 if (f.wide) Modifier.align(Alignment.BottomStart).padding(start = (f.edge - 10).coerceAtLeast(0f).dp, bottom = 16.dp)
                 else Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
-                Arrangement.spacedBy(if (f.wide) 4.dp else 2.dp),
+                Arrangement.spacedBy(tabGap.dp),
             ) {
                 for (m in Mode.entries) {
                     val on = m == state.mode
                     val color = if (on) p.ink else if (state.run(m)?.status == Status.Running) p.orange else p.muted
                     Press(controls, { act { s, _ -> s.copy(mode = m) } }, Modifier.height(48.dp).semantics { selected = on }, Role.Tab) {
-                        Label(m.title, color, 16, on, Modifier.padding(horizontal = 10.dp))
+                        Label(m.title, color, 16, on, Modifier.padding(horizontal = 10.dp), tabScale)
                     }
                 }
             }
@@ -451,10 +468,12 @@ private fun Session(state: AppState, progress: () -> Float, p: Palette, modifier
 }
 
 @Composable
-private fun Label(text: String, color: Color, size: Int, bold: Boolean = false, modifier: Modifier = Modifier) = BasicText(
-    text, modifier, maxLines = 1, softWrap = false,
-    style = TextStyle(color, size.sp, if (bold) FontWeight.Bold else FontWeight.Normal, fontFamily = Heros),
-)
+private fun Label(
+    text: String, color: Color, size: Int, bold: Boolean = false, modifier: Modifier = Modifier, scale: Float = 1f,
+) = BasicText(text, modifier, maxLines = 1, softWrap = false, style = labelStyle(color, size * scale, bold))
+
+private fun labelStyle(color: Color, size: Float, bold: Boolean) =
+    TextStyle(color, size.sp, if (bold) FontWeight.Bold else FontWeight.Normal, fontFamily = Heros)
 
 /** A touch area. It becomes a little transparent while a finger holds it. With [repeats], a long hold acts again and again. */
 @Composable

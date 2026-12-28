@@ -16,7 +16,7 @@
 - **Nothing jumps.** The digits never move or change size.
 - **Only hours and minutes.** No seconds that take your attention.
 - **Color has a meaning.** Orange is focus. Blue is a break. When a part ends, the full screen changes color.
-- **Always on.** The screen stays on while the app is open.
+- **Always on.** The screen stays on while the app is open. Only after an alert that nobody sees on a locked phone, it can turn off.
 - **It wakes the phone.** When a timer or a Pomodoro part ends, the phone rings, vibrates and shows the end, also with the screen off.
 
 ## On your desk

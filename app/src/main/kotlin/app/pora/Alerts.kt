@@ -61,6 +61,7 @@ class Alerts(private val context: Context) {
     fun stopRing(state: AppState) {
         if (notifications.activeNotifications.none { it.id == NOTIFICATION }) return
         clear()
+        MainActivity.nobodyReacted()
         if (state.run()?.status == Status.Done && !MainActivity.visible) notifications.notify(NOTIFICATION, notification(state, QUIET).build())
     }
 

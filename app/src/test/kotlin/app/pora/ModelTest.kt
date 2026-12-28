@@ -178,6 +178,17 @@ class ModelTest {
         assertEquals(t0 + 30 * MINUTE, next.nextEnd(t0 + 25 * MINUTE))
     }
 
+    @Test fun theNamesOfTheModesNeverCoverTheButtons() {
+        // Width of the names with normal and with very large system text.
+        val normal = 234f
+        val large = 306f
+        fun scale(w: Int, h: Int, text: Float) = Frame(w.toFloat(), h.toFloat()).run { tabScale(text, if (wide) 92f else 86f) }
+        for ((w, h) in listOf(411 to 914, 360 to 640, 390 to 844, 914 to 411, 640 to 360)) assertEquals(1f, scale(w, h, normal), 0f)
+        assertEquals(0.84f, scale(360, 640, large), 0.01f)
+        assertEquals(1f, scale(411, 914, large), 0f)
+        for ((w, h) in listOf(411 to 420, 411 to 400, 300 to 250)) assertEquals(0f, scale(w, h, normal), 0f)
+    }
+
     @Test fun progressGoesFromZeroToOne() {
         val s = AppState(mode = Mode.Timer).main(t0)
         assertEquals(0f, s.progress(t0), 0f)

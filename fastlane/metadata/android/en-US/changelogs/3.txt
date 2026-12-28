@@ -1,0 +1,3 @@
+* After an alert that nobody sees on a locked phone, the screen can turn off. This saves the battery.
+* In a small split screen, the names of the modes no longer cover the buttons. Swipe left or right to change the mode.
+* The names of the modes fit on the screen with very large system text

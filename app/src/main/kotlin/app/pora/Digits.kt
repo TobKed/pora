@@ -37,6 +37,19 @@ class Frame(val width: Float, val height: Float) {
 
     val labelTop = if (wide) (baseWide - cap) / 2 - 14 else baseTop - cap - 74
     val controlsTop = baseBottom + 24
+
+    /**
+     * How much smaller the names of the modes must be, so they fit next to the buttons or below them. 1 is the normal size.
+     * 0 means that there is no place for them, for example in a small split screen. A swipe still changes the mode.
+     * [text] is the width of all names, and [gaps] is the space around them.
+     */
+    fun tabScale(text: Float, gaps: Float): Float {
+        // In landscape, the three buttons are on the same line: 168 dp, and a space of 8 dp.
+        val place = if (wide) lineWidth + 22 - 176 else width - 16
+        val free = if (wide) lineTop + 3 <= height - 54 else controlsTop + 72 <= height - 76
+        val scale = (place - gaps) / text
+        return if (!free || scale < 0.75f) 0f else min(1f, scale)
+    }
 }
 
 /** Draws the four digits. Each digit has a fixed cell, and its visible shape is in the center of the cell. */

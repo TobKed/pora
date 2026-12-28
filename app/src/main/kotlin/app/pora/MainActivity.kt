@@ -1,6 +1,7 @@
 package app.pora
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -40,13 +41,14 @@ class MainActivity : ComponentActivity() {
 
         /** An alert will open the app now. */
         fun prepareForAlert() = current?.wakeScreen(true)
+
+        /** An alert ended, and nobody reacted. */
+        fun nobodyReacted() = current?.letScreenSleep()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // The phone stands on a desk. The screen stays on while the app is in front.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         current = this
         store.load().let { alerts.sync(it); showOverLock(it); wakeScreen(it.hasEnded) }
         setContent {
@@ -69,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        keepScreenOn(true)
     }
 
     override fun onStop() {
@@ -89,6 +92,14 @@ class MainActivity : ComponentActivity() {
         val on = state.nextEnd(0) != null || state.hasEnded
         @Suppress("DEPRECATION")
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on) else setFlag(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, on)
+    }
+
+    /** The phone stands on a desk. The screen stays on while the app is in front. */
+    private fun keepScreenOn(on: Boolean) = setFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, on)
+
+    /** A locked phone can be in a bag. The screen must not stay on there until the battery is empty. */
+    private fun letScreenSleep() {
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) keepScreenOn(false)
     }
 
     private fun setFlag(flag: Int, on: Boolean) = if (on) window.addFlags(flag) else window.clearFlags(flag)
@@ -135,6 +146,7 @@ class MainActivity : ComponentActivity() {
     /** Any touch or key stops the ring. */
     override fun onUserInteraction() {
         super.onUserInteraction()
+        keepScreenOn(true)
         stopRing()
         alerts.clear()
     }
@@ -151,7 +163,7 @@ class MainActivity : ComponentActivity() {
         // The new form needs Android 13.
         @Suppress("DEPRECATION")
         vibrator.vibrate(VibrationEffect.createWaveform(RING_PATTERN, 0), ALARM_AUDIO)
-        handler.postDelayed(::stopRing, RING_MS)
+        handler.postDelayed({ stopRing(); letScreenSleep() }, RING_MS)
     }
 
     /** Before Android 9, a sound cannot repeat by itself. */
