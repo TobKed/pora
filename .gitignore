@@ -14,3 +14,6 @@ local.properties
 .pora-release-key/
 .pora-fdroid-key/
 pora-release-key/
+
+# The source files of the demo video.
+/demo-video/
