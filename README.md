@@ -6,8 +6,6 @@
 
 "Pora" is Polish for "it is time".
 
-https://github.com/user-attachments/assets/508a070b-bbc6-4aa8-84c6-66d3a487cd29
-
 <p align="center">
   <img src="docs/modes.png" width="100%" alt="Five screens: the clock, a focus round, the start of a break, the timer and the stopwatch">
 </p>
@@ -30,6 +28,8 @@ It works in portrait and in landscape. It follows the dark or light theme of the
 | <img src="docs/desk.png" alt="The clock in landscape on a black screen"> | <img src="docs/light.png" alt="A focus round in landscape on a light screen"> |
 
 ## How to use it
+
+https://github.com/user-attachments/assets/508a070b-bbc6-4aa8-84c6-66d3a487cd29
 
 | Do this | Result |
 |---|---|
