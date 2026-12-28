@@ -17,6 +17,7 @@ class Store(context: Context) {
         longMinutes = prefs.getInt("longMinutes", 15),
         preset = prefs.getInt("preset", 10),
         extra = prefs.getInt("extra", 0),
+        focusExtra = prefs.getInt("focusExtra", 0),
         focus = prefs.run("focus"),
         timer = prefs.run("timer"),
         stopwatch = prefs.run("stopwatch"),
@@ -31,6 +32,7 @@ class Store(context: Context) {
         putInt("longMinutes", s.longMinutes)
         putInt("preset", s.preset)
         putInt("extra", s.extra)
+        putInt("focusExtra", s.focusExtra)
         run("focus", s.focus)
         run("timer", s.timer)
         run("stopwatch", s.stopwatch)

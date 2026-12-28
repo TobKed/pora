@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,11 +49,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -81,6 +86,10 @@ private val Light = Palette(
     ground = Color(0xFFF5F4F1), ink = Color(0xFF111110), muted = Color(0xFF5F5F5A), faint = Color(0xFF8C8B85),
     track = Color(0xFFDAD8D1), orange = Color(0xFFB83A0B), blue = Color(0xFF1D5FBF), onFill = Color(0xFFFFFFFF),
 )
+
+/** How far a finger moves for one minute and for one hour. */
+private val MINUTE_STEP = 14.dp
+private val HOUR_STEP = 48.dp
 
 private const val CONTROLS_MS = 4_000L
 
@@ -187,6 +196,14 @@ private fun Screen(
         if (!done) act { s, _ -> if (target == null) s else s.copy(mode = target) }
     }
 
+    val adjustable by rememberUpdatedState(state.adjustable)
+    val haptics = LocalHapticFeedback.current
+    val adjust by rememberUpdatedState { minutes: Int ->
+        act { s, at ->
+            s.adjust(minutes, at).also { if (it != s) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
+        }
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -198,6 +215,30 @@ private fun Screen(
                     onDragEnd = { if (abs(x) > 50.dp.toPx()) swipe(if (x < 0) 1 else -1) },
                 ) { change, dx -> x += dx; change.consume() }
             }
+            // Up is more time, down is less. The hours and the minutes each have their half of the screen.
+            .pointerInput(Unit) {
+                var unit = 1
+                var way = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { at ->
+                        way = 0f
+                        val onHours = if (size.width > size.height) at.x < size.width / 2 else at.y < size.height / 2
+                        unit = if (onHours) 60 else 1
+                    },
+                ) { change, dy ->
+                    change.consume()
+                    if (!adjustable) return@detectVerticalDragGestures
+                    // A slow finger sets single minutes. A fast finger goes up to four times as far.
+                    val speed = abs(dy).toDp().value / (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1)
+                    way -= dy * if (unit == 1) 1 + (speed * 1.5f).coerceAtMost(3f) else 1f
+                    val step = (if (unit == 1) MINUTE_STEP else HOUR_STEP).toPx()
+                    val steps = (way / step).toInt()
+                    if (steps != 0) {
+                        way -= steps * step
+                        adjust(steps * unit)
+                    }
+                }
+            }
     ) {
         val f = remember(maxWidth, maxHeight) { Frame(maxWidth.value, maxHeight.value) }
         val shift by animateFloatAsState(opticalShift(f, face.hours, face.minutes), tween(600), label = "shift")
@@ -206,7 +247,13 @@ private fun Screen(
             Modifier
                 .fillMaxSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null) { tap() }
-                .semantics { contentDescription = "${face.hours}:${face.minutes}" }
+                .semantics {
+                    contentDescription = "${face.hours}:${face.minutes}"
+                    if (state.adjustable) customActions = listOf(
+                        CustomAccessibilityAction("One minute more") { adjust(1); true },
+                        CustomAccessibilityAction("One minute less") { adjust(-1); true },
+                    )
+                }
         ) {
             drawDigits(f, face.hours, face.minutes, shift, hourColor, minuteColor)
         }
@@ -250,7 +297,8 @@ private fun Screen(
                 val place =
                     if (f.wide) {
                         // A small button has empty space around its icon. Move it out, so the icon is in line with the digits.
-                        val outset = if (state.mode == Mode.Stopwatch || done) 0 else 12
+                        val last = state.mode == Mode.Stopwatch || done || (state.mode == Mode.Timer && status != Status.Idle)
+                        val outset = if (last) 0 else 12
                         Modifier.align(Alignment.BottomEnd).padding(end = (f.edge - outset).coerceAtLeast(0f).dp, bottom = 14.dp)
                     }
                     else Modifier.offset(y = f.controlsTop.dp).fillMaxWidth()
@@ -313,7 +361,7 @@ private fun Controls(
 
         when {
             mode == Mode.Focus && run.started -> small(Glyph.Skip, "Skip to the next part") { it.skip() }
-            mode != Mode.Stopwatch && !done -> small(Glyph.Plus, "More time", repeats = true) { it.more() }
+            mode != Mode.Stopwatch && run.status == Status.Idle -> small(Glyph.Plus, "More time", repeats = true) { it.more() }
             !wide -> Spacer(Modifier.width(side))
         }
     }
